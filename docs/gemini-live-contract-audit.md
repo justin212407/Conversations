@@ -2,6 +2,8 @@
 
 Source research checked 2026-11-26, with operational evidence added 2026-11-27. The source-only investigation did not access account credentials or inference. The subsequent authorized [real probe](gemini-live-probe.md) establishes the observed capability separately; no application adapter has shipped.
 
+The later [Gemini voice contract](../specs/behaviors/gemini-voice.md) selects a directly owned response socket with explicit history plus request-scoped user transcription. The original SDK-based probe sketches below remain historical capability research, not the application transport/finality contract.
+
 ## Zero-cost eligibility and authentication
 
 Current [pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-live) explicitly makes input/output free on the Free Tier for `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`, and `gemini-3.1-flash-live-preview`. It separately lists `gemini-2.5-flash-native-audio-preview-12-2025` as free-tier eligible. Paid-tier prices still apply to paid projects; these are not unlimited free models. Search has separate pricing, so omit all tools. Free-tier content may improve Google products. This proposal selects only `gemini-3.8-live`, with no fallback.
