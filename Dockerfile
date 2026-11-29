@@ -11,6 +11,7 @@ COPY packages/eslint-config ./packages/eslint-config
 COPY packages/shared ./packages/shared
 COPY packages/database ./packages/database
 COPY packages/service-runtime ./packages/service-runtime
+COPY packages/voice-provider ./packages/voice-provider
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 COPY apps/realtime ./apps/realtime

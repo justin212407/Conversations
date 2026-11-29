@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [gemini-contracts]
 specs:
   - specs/behaviors/gemini-voice.md
@@ -27,9 +27,9 @@ Request-scoped ASR authority, fixed-origin explicit-history Live audio, provider
 
 ## Validation
 
-- [ ] Correct bounded request WAV/ASR parsing, STOP/schema/size/privacy failure handling and fixed origins are verified.
-- [ ] Exact seeded/empty history setup, manual audio, mixed output fields, finality/interruption and epoch callbacks are tested.
-- [ ] Setup/error/abort/timeout/late completion close owned HTTP/socket resources without hidden retries or raw-error leakage.
+- [x] Correct bounded request WAV/ASR parsing, STOP/schema/size/privacy failure handling and fixed origins are verified.
+- [x] Exact seeded/empty history setup, manual audio, mixed output fields, finality/interruption and epoch callbacks are tested.
+- [x] Setup/error/abort/timeout/late completion close owned HTTP/socket resources without hidden retries or raw-error leakage.
 - [ ] Appropriate adapter/dependency/type/build/lint checks and independent review pass; stage merges before relay integration.
 
 ## Risks / unknowns
@@ -38,7 +38,7 @@ Transport success does not establish durable message ownership or human hearing.
 
 ## Notes
 
-Absorbs the contract stage's ASR, history serialization and provider cancellation proof. Existing text worker SDK behavior stays unchanged.
+Absorbs the contract stage's ASR, history serialization and provider cancellation proof. Existing text worker SDK behavior stays unchanged. Implementation uses the server-only `@conversations/voice-provider` package, a minimal `BoundedLookup` export of the existing joined native resolver, and an explicit services-image COPY. Input setup queues also cap pending frame count (4,096) and encoded/envelope overhead; output is split into 4,800-byte application frames. Source-level ASR, Live and transport ownership tests run without Google inference or account access. Parent specification/standards and actual independent Command Code reviews remain pending before merge; no provider/application acceptance is inferred from local transport tests. PR creation is held for the owner's requested embedded screenshots and screen recording, coordinated by the parent.
 
 ## Follow-ups
 
