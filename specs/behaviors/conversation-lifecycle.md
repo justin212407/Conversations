@@ -26,7 +26,7 @@ Reopen fetches the same conversation's persisted messages in order. Continue loa
 
 Microphone denial leaves text input usable. Provider failure, job failure, and interruption have explicit visible states; they do not erase completed history. Retry is a new controlled operation referring to the failed turn, without resubmitting a duplicate user message.
 
-When a call ends or the page closes, authenticated server events/final reports remain responsible for final transcript persistence. Browser-local transcript state is never the sole record.
+When a call ends or the page closes, the API-owned Gemini adapter and durable session/activity fence finalize available authoritative history or mark unresolved tails interrupted. Browser-local captions are never the final record. Request-scoped server transcription supplies user text; trusted provider output plus the exact application playout acknowledgement supplies normal assistant completion, as specified in [Gemini voice](gemini-voice.md).
 
 ## History and recovery
 

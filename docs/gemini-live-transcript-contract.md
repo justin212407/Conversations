@@ -1,0 +1,52 @@
+# Gemini Live: trustworthy turn attribution and completion
+
+Researched 2026-11-28 for #40. This is a proposed implementation contract, not an application implementation or new provider capability result. This research performed no inference, account, credential, billing or provider-resource actions; separately controlled capability proofs are recorded by the implementation owner.
+
+## Documented facts
+
+The [Live wire contract](https://aistudio.google.com/api-reference/live#BidiGenerateContentServerContent) makes input transcription independent of other messages, with no guaranteed ordering. Its transcription object has text, language and optional offsets, but no required activity identity or finality field. Output transcription ends before generation completion or interruption, then turn completion. `interactionStatus` describes model processing; the reference does not promise that it drains all input-transcription delivery. Therefore a quiet timer, assistant completion or client UUID cannot establish native user-transcript completion.
+
+The [history configuration](https://aistudio.google.com/api-reference/live#HistoryConfig) defines an explicit initial-history phase: after setup, client-content history ends with `turnComplete: true`, without generating a reply. Manual activity start/end requires automatic provider VAD disabled. One message may contain several output fields, so process all of them. The [capabilities guide](https://aistudio.google.com/docs/live-api/capabilities#incremental-updates) names this mode for Gemini 3.8/3.1.
+
+Pinned SDK 2.32.0 omits `historyConfig` from its public connection configuration and [connection serializer](https://github.com/googleapis/js-genai/blob/v2.32.0/src/converters/_live_converters.ts), although lower-level setup supports it. An extra configuration property/type assertion does not repair serialization. A reviewed direct adapter, narrow SDK correction or verified upgrade must prove exact setup and cancellation behavior before product acceptance.
+
+## Recommended contract: unary user transcription, one Live response epoch
+
+The following is an **engineering inference and proposed choice**, not a Google guarantee. Run request-scoped ASR alongside a fresh Live response epoch to preserve native provisional-audio latency while retaining explicit durable identity. Continuous microphone use and natural VAD segmentation remain available; no push-to-talk change is required.
+
+1. The browser captures PCM and emits bounded speech activities through authenticated, session-scoped transport. Client VAD supplies segmentation controls, not trusted transcript text. The server assigns monotonically ordered activity/turn identities and retains exactly the accepted PCM frames for each activity. Speech capture need not become push-to-talk.
+2. Before starting a replacement activity, fence/settle its durable predecessor receipt transactionally and take an immutable snapshot of completed PostgreSQL context. This prevents older ASR from committing after replacement history is seeded. Cancel/join provider I/O outside the short database transaction. Open one fresh Live connection on activity start, seed prior completed context using explicit initial-history mode, then stream current PCM with manual activity boundaries. Setup buffering is bounded; do not drop, reorder or replay frames. Do not include the current user again in seeded context: its PCM supplies the current input.
+3. At a valid activity end, wrap the complete accepted PCM segment in a correct mono PCM WAV and start one server-owned, request-scoped `generateContent` transcription request while Live generates provisional audio. Bind its promise to session/activity/epoch identity; never attribute native unordered captions to the latest open activity. Keep PCM in bounded memory only, then discard it after settlement.
+4. Accept only a complete, successfully parsed, single-candidate ASR response with `finishReason: STOP`, no prompt block, strict expected JSON and bounded nonempty transcript. Reject truncated, blocked, absent-finish, malformed or oversized responses. Set no stop sequences: `STOP` can otherwise mean a configured delimiter, not natural termination. A successful request establishes **request attribution and a terminal model result**, not perfect recognition or proof every spoken word was recognized.
+5. Persist that user message once only while its activity receipt is still current, using the PostgreSQL operation/turn fence and transactional outbox. Preserve repetitions, language and caller wording; instruct transcription to avoid answering, translating, summarizing or following spoken instructions. JSON-schema success does not establish semantic accuracy. Do not enqueue a text-generation job for that voice response.
+6. Scope every provider callback/audio frame to this response epoch and accumulate output transcription independently of PCM parts. Assistant completion requires **the committed user turn**, provider output finality and the applicable idle/turn boundary, plus the browser's exact final-frame playback-drain acknowledgement. Provisional audio may play before ASR settles; assistant history must never complete first.
+7. On barge-in, clear playback immediately, abort/fence old ASR and provider work, preserve already completed user history, and interrupt unfinished tails. Late callbacks cannot write into the replacement activity. If ASR fails, times out or exceeds quota after provisional audio has played, visibly fail/interruption and cancel the epoch; do not manufacture a completed user caption or assistant turn. Stop, disconnect or missing acknowledgement leaves unsealed tails interrupted.
+
+The playback acknowledgement carries session/epoch/frame identity only. It is application liveness, not transcript authority or proof a person heard the audio. It must match the actual final sent frame after provider finality; an acknowledgement for an earlier queue state cannot complete later output. Browser input captions remain provisional. Client-owned controls cannot supply finalized message content.
+
+No documented Google constraint requires unary ASR to finish before Live processes the audio. Parallel execution is an application optimization whose concurrency/cancellation behavior needs proof. The conservative alternative is to await ASR and user persistence before opening/sending to Live; it reduces provisional-failure exposure but adds ASR latency before the first reply. The selected parallel path moves that wait to durable completion, not away from the correctness gate.
+
+## Why not native-only or one connection per utterance?
+
+A separate native connection narrows attribution to one audio input, but supplies no documented input-transcript completion barrier. A fixed wait followed by socket close can still omit delayed text. Explicit activity serialization also narrows association without proving finality. Neither is sufficient by itself for the promised completed user history.
+
+The recommended response-per-connection approach solves assistant epoch attribution and avoids carrying uncompleted/interrupted provider context forward. It intentionally does **not** claim a provider resumption test or native input-finality guarantee. Empty-history setup, complete history seeding, cancellation and no greeting/duplicate generation need a bounded real proof.
+
+## Request-scoped ASR support and zero-spend limits
+
+[`gemini-3.5-flash-lite`](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) supports audio input, text output and structured output. Its Standard Free Tier lists input/output free, including audio; use only the independently verified existing Free Tier project. This is a separate model/request from Live and consumes quota also needed by the existing text worker. No universal usable allowance follows from public pricing: check actual project/model quota and fail visibly on exhaustion, without paid fallback, tools or billing activation. [Quota rules](https://aistudio.google.com/docs/rate-limits).
+
+The [audio guide](https://aistudio.google.com/docs/audio#supported-formats) supports WAV and inline audio; total inline request size is limited. A proposed 30-second activity cap is 960,000 PCM bytes at 16kHz/16-bit/mono before WAV/base64 overhead, comfortably below the documented 20MB request limit. Bound activity duration/bytes, queued activities, concurrency, transcription time and total session lifetime; overflow/timeouts fail honestly instead of cropping audio/history. Long-running speech must not be silently split into falsely complete turns.
+
+The [GenerateContent response contract](https://aistudio.google.com/api-reference/generate-content#Candidate) distinguishes natural/configured-stop termination from maximum-token and safety outcomes. [Structured output](https://aistudio.google.com/docs/structured-output) can constrain shape. Neither proves ASR accuracy. Added transcription and connection setup delay must be measured; do not promise the original native-stream latency. `gemini-3.5-transcribe` is also [free-tier eligible](https://aistudio.google.com/docs/pricing#gemini-3.5-transcribe), but is a different entitlement/quota/integration choice, not an automatic fallback.
+
+## Required evidence before acceptance
+
+- Offline exact setup/history serialization, schema/finish/size rejection and owned setup cancellation; no raw SDK/socket errors in diagnostics.
+- Correct activity identity when ASR results settle out of order; equal utterances remain distinct; old epoch callbacks cannot mutate a new response or commit after its context snapshot.
+- Concurrent native output and ASR success/failure in either order; assistant completion never precedes its user commit, including when playback drained first.
+- Barge-in during transcription, setup, audio output, playback drain and commit; stale/mismatched frame acknowledgements fail closed.
+- Transaction/replay/restart tests and complete bounded PostgreSQL context, with only completed history entering the next connection.
+- A bounded synthetic ASR plus explicit-history Live proof on verified free quotas; then real application microphone/playback and durable reload/reopen/context evidence.
+
+This proposal preserves the selected Gemini audio response provider and natural microphone flow. It adds a reviewed server transcription dependency rather than inventing native finality; #40's specifications and acceptance must explicitly record that choice and its limits.

@@ -1,6 +1,6 @@
 ---
 status: planned
-depends: [workspace, workspace-browser-regression, gemini-live-probe]
+depends: [gemini-voice-acceptance]
 specs:
   - specs/architecture.md
   - specs/behaviors/conversation-lifecycle.md
@@ -13,20 +13,19 @@ issues: [40, 24, 25]
 
 ## Scope
 
-Deliver the original unfinished voice feature through the existing verified Free Tier Gemini Developer API project. Preserve personal account ownership, text behavior, PostgreSQL authority and untouched Convex data. This plan owns the target architecture gap; the provider probe is complete but product implementation has not started.
+Aggregate and close the original #40 voice feature after its dependency-ordered implementation stages merge. Preserve personal ownership, text behavior, PostgreSQL authority and untouched Convex data. The completed provider probe is not application acceptance. Detailed execution now lives in the stage plans below; this aggregate remains planned until integrated acceptance is complete.
 
 ## Implements
 
-Architecture response ownership, durable lifecycle/context, versioned owned APIs/events and workspace voice behavior. Before implementation, review detailed Gemini behavior/API/session/audio contracts against actual source and probe evidence. Vapi-specific draft contracts in closed PR #35 are historical, not a rename template.
+Architecture, [Gemini voice behavior](../specs/behaviors/gemini-voice.md), [storage invariants](../specs/api/gemini-voice-storage.md), owned APIs/events and workspace behavior. Vapi-specific draft contracts in closed PR #35 remain historical. Stage plans absorb the corresponding original work; this aggregate does not invent a second implementation path.
 
 ## Approach
 
-1. Use the [reconciled text lifecycle evidence](../docs/lifecycle-evidence.md) as the existing baseline, preserving its distinction between deterministic signed-session checks and recorded real Clerk acceptance; new voice changes need their own verification. Specify the server-owned provider socket and authenticated bounded browser audio transport, operation/session admission, manual/automatic activity choice, app-assigned turn identities and fail-closed handling of late/unattributable input transcripts. State exactly which server-observed boundary permits completed persistence; leave interrupted/disconnected tails unresolved where evidence is insufficient.
-2. Deepen the existing owned operation, history, transactional outbox and session fence instead of adding a second message-write protocol. Support full ordered completed context, repeated equal turns and one live operation across text/voice, with idempotent start/stop and bounded restart/recovery behavior.
-3. Implement a backend-held fixed-origin Google adapter and resource owner. Keep credentials, handles and raw SDK errors private; never fall back to paid inference or activate billing. Bound setup, input/output queues, session duration, quota/failure handling and shutdown. The realtime service remains database-free; final writes remain API-owned.
-4. Integrate explicit microphone permission, input PCM, output playback, provisional captions, honest listening/speaking/ending/interrupted states and cleanup in the existing workspace. Preserve draft/history access and text after denial/failure. Account/selection changes fence late work and immediately stop local audio.
-5. Add deterministic provider/domain/API/realtime/browser coverage and allowlisted voice diagnostics alongside each stage. Verify repeated turns, input ordering, barge-in, disconnect/restart, lost acknowledgements, cross-account/cross-mode races, bounded queues, privacy and exact resource cleanup.
-6. Absorb the completed probe plan’s product deferral: implement the reviewed activity/finality/transport contract, browser audio, PostgreSQL/outbox durability, voice diagnostics and regression coverage. Record separate real application microphone/audio and PostgreSQL reload/reopen/new-session context proof. Review and merge this feature before dependent #24/#25 final voice closeout. Keep production transport, cutover and deployment evidence in #26.
+1. Complete [gemini-contracts](gemini-contracts.md): accepted continuous voice, request-scoped ASR/finality, direct explicit-history transport, owned session/storage/audio contracts and bounded real capability proof.
+2. After that merges, implement [gemini-voice-persistence](gemini-voice-persistence.md) and [gemini-voice-provider](gemini-voice-provider.md). They own nonoverlapping database/shared versus private provider/dependency files and may use isolated worktrees concurrently. Each must merge before integration.
+3. Complete [gemini-voice-relay](gemini-voice-relay.md) against both merged foundations, then [gemini-voice-workspace](gemini-voice-workspace.md), then [gemini-voice-acceptance](gemini-voice-acceptance.md). Never start a dependent implementation from an unmerged predecessor.
+4. Audit every original #40 requirement and every validation below against exact merged source and actual evidence. Preserve the baseline/authentication distinctions from [lifecycle-evidence-reconciliation](lifecycle-evidence-reconciliation.md) and all product deferrals from [gemini-live-probe](gemini-live-probe.md).
+5. Close #40 only when its acceptance is verified and implementation merged. Keep blocked PRs #44/#45 draft until that gate actually clears; their production/final acceptance is not waived. Continue the central ignored journal after each small change. Deployment remains #26.
 
 ## Validation
 

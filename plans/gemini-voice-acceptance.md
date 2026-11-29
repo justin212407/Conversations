@@ -1,0 +1,48 @@
+---
+status: planned
+depends: [gemini-voice-workspace]
+specs:
+  - specs/behaviors/gemini-voice.md
+  - specs/behaviors/service-regression.md
+  - specs/screens/workspace.md
+issues: [40]
+---
+
+# Plan: Verify the real durable Gemini voice lifecycle
+
+## Scope
+
+Prove the integrated free-provider application voice/text lifecycle before #40 completion. Keep deployment/cutover under #26 and blocked follow-up PRs #44/#45 unmerged until #40 actually closes.
+
+## Implements
+
+All remaining #40 acceptance across exact source, authentication/audio, trusted durable history, interruption/recovery, diagnostics and separate automated/live evidence.
+
+## Approach
+
+1. Audit implemented source and original eight #40 criteria; fill genuine missing tests/diagnostics alongside relevant feature ownership without manufacturing capability from fixtures.
+2. Run appropriate isolated shared/database/API/provider/workspace/regression/audit gates. Retain the existing deterministic signed-session versus separately recorded real Clerk distinction and actual hosted-CI status.
+3. Recheck the exact existing free project/key and quotas before bounded synthetic real audio through the actual adapters. Verify application microphone/playback, user/assistant persistence, repeated identities, reload/reopen/new-session context, interruption/denial/provider failure and usable text afterward. Do not claim owner hardware heard audio from byte-only fixtures.
+4. Independently review exact source and actual local Command Code model verdicts, preserve private raw captures and update the ignored local journal after each small change. Merge every dependent stage before this stage.
+5. Reconcile #40 and aggregate plan only after required acceptance is verified and implementation merged. #44/#45 may then be reassessed, never automatically merged merely because the blocker cleared. Production evidence remains #26.
+
+## Validation
+
+- [ ] Appropriate automated/store/provider/browser/service/security checks pass at the final source with source/platform/evidence boundaries explicit.
+- [ ] Actual free-project application microphone/audio, PostgreSQL identities/outbox/reload/new-session full context are verified.
+- [ ] Interrupt/late work/denial/failure/cleanup and usable text afterward are verified without paid fallback or fabricated hearing/finality claims.
+- [ ] Independent exact-source and separate-model reviews clear the implementation; all original #40 acceptance is reconciled only after verified merge.
+
+## Risks / unknowns
+
+Free quota/account access and representative microphone/playback verification may require operator interaction. No absence authorizes paid inference or auth bypass. Hosted billing lock is a documented waiver, never passing CI. Deployment is not inferred from local success.
+
+## Notes
+
+Absorbs the contract stage's actual integrated voice verification, source/evidence privacy and all original #40 acceptance. Existing completed text and probe plans remain frozen.
+
+## Follow-ups
+
+- Issue [#24](https://github.com/justin212407/Conversations/issues/24) — reassess blocked draft PR #44 after #40, retaining production security requirements.
+- Issue [#25](https://github.com/justin212407/Conversations/issues/25) — reassess blocked draft PR #45 after #40 for remaining combined acceptance.
+- Issue [#26](https://github.com/justin212407/Conversations/issues/26) — deployed security/cutover/release evidence.
