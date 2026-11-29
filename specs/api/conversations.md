@@ -28,9 +28,8 @@ Conversation cursors preserve full PostgreSQL timestamp precision and bind accou
 | POST /v1/conversations/:id/voice-sessions                | clientRequestId UUID                               | Owned idempotent session projection; no private provider capability |
 | POST /v1/conversations/:id/voice-sessions/:sessionId/end | Owned session                                      | Accepted end/reconciliation state                                   |
 | POST /v1/realtime-tickets                                | Owned conversationId                               | One-use ticket, WebSocket URL, expiration                           |
-
-| GET /health/live | None | Process is serving |
-| GET /health/ready | None | 200 ready or 503 dependency/shutdown failure |
+| GET /health/live                                         | None                                               | Process is serving                                                  |
+| GET /health/ready                                        | None                                               | 200 ready or 503 dependency/shutdown failure                        |
 
 The contract records the desired slice. Unimplemented routes must not return fake success responses or appear in a runtime OpenAPI document as working.
 
