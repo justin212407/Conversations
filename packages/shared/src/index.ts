@@ -1,6 +1,17 @@
 import { z } from "zod"
-import { uuidSchema, integerSchema, utcTimestampSchema } from "./validation.js"
-export { uuidSchema, integerSchema, utcTimestampSchema } from "./validation.js"
+import {
+  uuidSchema,
+  integerSchema,
+  utcTimestampSchema,
+  generationFailureSchema,
+} from "./validation.js"
+import { voiceSessionSchema } from "./voice.js"
+export {
+  uuidSchema,
+  integerSchema,
+  utcTimestampSchema,
+  generationFailureSchema,
+} from "./validation.js"
 
 export const serviceNameSchema = z.enum(["api", "worker", "realtime"])
 export type ServiceName = z.infer<typeof serviceNameSchema>
@@ -70,15 +81,7 @@ export function contextWithinLimits(
     ) <= MAX_CONTEXT_CHARACTERS
   )
 }
-export const generationFailureSchema = z.enum([
-  "provider_unavailable",
-  "provider_error",
-  "timeout",
-  "context_limit",
-  "output_limit",
-  "interrupted",
-  "expired",
-])
+
 export type GenerationFailure = z.infer<typeof generationFailureSchema>
 export const textGenerationJobSchema = z
   .object({
@@ -114,10 +117,13 @@ export const messageDataSchema = z
   })
   .strict()
 export type MessageData = z.infer<typeof messageDataSchema>
+export * from "./voice.js"
+
 export const operationAdmissionSchema = z
   .object({
     operationId: uuidSchema,
     conversationId: uuidSchema,
+    kind: z.enum(["text", "voice"]).optional(),
     userMessageId: uuidSchema.nullable(),
     assistantMessageId: uuidSchema.nullable(),
     status: z.enum([
@@ -185,6 +191,10 @@ export const domainEventSchema = z
       payload: messagePayload,
     }),
     envelope.extend({
+      type: z.literal("voice.session.updated"),
+      payload: z.object({ session: voiceSessionSchema }).strict(),
+    }),
+    envelope.extend({
       type: z.literal("operation.accepted"),
       payload: operationPayload,
     }),
@@ -208,7 +218,9 @@ export const domainEventSchema = z
         ? payload.message.conversationId
         : "operation" in payload
           ? payload.operation.conversationId
-          : payload.conversationId
+          : "session" in payload
+            ? payload.session.conversationId
+            : payload.conversationId
     if (nestedConversationId !== event.conversationId)
       context.addIssue({
         code: z.ZodIssueCode.custom,

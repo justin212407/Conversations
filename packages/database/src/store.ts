@@ -12,6 +12,7 @@ import {
   appendMessages as insertMessages,
 } from "./commands.js"
 import { ConversationHistory } from "./history.js"
+import { VoiceSessions } from "./voice.js"
 import { DurableHandoff } from "./handoff.js"
 import { appendEvent, messageData } from "./events.js"
 import {
@@ -36,11 +37,13 @@ export type NewMessage = Pick<
 /** All public data methods scope resources to an internal, authenticated account. */
 export class ConversationStore {
   private readonly db: Database
+  readonly voice: VoiceSessions
   readonly commands: ConversationCommands
   readonly history: ConversationHistory
   readonly handoff: DurableHandoff
   constructor(pool: Pool) {
     this.db = drizzle(pool, { schema })
+    this.voice = new VoiceSessions(this.db)
     this.commands = new ConversationCommands(this.db)
     this.history = new ConversationHistory(this.db)
     this.handoff = new DurableHandoff(this.db)
@@ -262,6 +265,18 @@ export class ConversationStore {
   ): Promise<Message> {
     if (!isUuid(messageId)) throw new ResourceNotFound()
     return this.withConversation(accountId, conversationId, async (tx) => {
+      const voiceOwner = await tx
+        .select({ id: schema.operations.id })
+        .from(schema.operations)
+        .where(
+          and(
+            eq(schema.operations.conversationId, conversationId),
+            eq(schema.operations.kind, "voice"),
+            inArray(schema.operations.status, ["pending", "running"])
+          )
+        )
+        .limit(1)
+      if (voiceOwner.length) throw new ConversationConflict()
       const managed = await tx
         .select({ id: schema.operations.id })
         .from(schema.operations)
@@ -271,6 +286,19 @@ export class ConversationStore {
             or(
               eq(schema.operations.inputMessageId, messageId),
               eq(schema.operations.assistantMessageId, messageId)
+            )
+          )
+        )
+        .limit(1)
+      const voiceManaged = await tx
+        .select({ id: schema.voiceActivities.id })
+        .from(schema.voiceActivities)
+        .where(
+          and(
+            eq(schema.voiceActivities.conversationId, conversationId),
+            or(
+              eq(schema.voiceActivities.userMessageId, messageId),
+              eq(schema.voiceActivities.assistantMessageId, messageId)
             )
           )
         )
@@ -285,7 +313,8 @@ export class ConversationStore {
           )
         )
         .limit(1)
-      if (managed.length || finalized.length) throw new ConversationConflict()
+      if (managed.length || finalized.length || voiceManaged.length)
+        throw new ConversationConflict()
       const [message] = await tx
         .update(schema.messages)
         .set({
