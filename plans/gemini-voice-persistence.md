@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [gemini-contracts]
 specs:
   - specs/api/gemini-voice-storage.md
