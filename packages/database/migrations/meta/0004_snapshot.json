@@ -43,9 +43,7 @@
         "accounts_clerk_subject_unique": {
           "name": "accounts_clerk_subject_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "clerk_subject"
-          ]
+          "columns": ["clerk_subject"]
         }
       },
       "policies": {},
@@ -193,12 +191,8 @@
           "name": "conversations_account_id_accounts_id_fk",
           "tableFrom": "conversations",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -286,14 +280,8 @@
           "name": "finalized_deliveries_message_id_conversation_id_messages_id_conversation_id_fk",
           "tableFrom": "finalized_deliveries",
           "tableTo": "messages",
-          "columnsFrom": [
-            "message_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["message_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -451,12 +439,8 @@
           "name": "handoffs_conversation_id_conversations_id_fk",
           "tableFrom": "handoffs",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -464,12 +448,8 @@
           "name": "handoffs_operation_id_operations_id_fk",
           "tableFrom": "handoffs",
           "tableTo": "operations",
-          "columnsFrom": [
-            "operation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["operation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -603,12 +583,8 @@
           "name": "messages_conversation_id_conversations_id_fk",
           "tableFrom": "messages",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -824,12 +800,8 @@
           "name": "operations_retry_of_operations_id_fk",
           "tableFrom": "operations",
           "tableTo": "operations",
-          "columnsFrom": [
-            "retry_of"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["retry_of"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -837,14 +809,8 @@
           "name": "operations_conversation_id_account_id_conversations_id_account_id_fk",
           "tableFrom": "operations",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id",
-            "account_id"
-          ],
-          "columnsTo": [
-            "id",
-            "account_id"
-          ],
+          "columnsFrom": ["conversation_id", "account_id"],
+          "columnsTo": ["id", "account_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -852,14 +818,8 @@
           "name": "operations_input_message_id_conversation_id_messages_id_conversation_id_fk",
           "tableFrom": "operations",
           "tableTo": "messages",
-          "columnsFrom": [
-            "input_message_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["input_message_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -867,14 +827,8 @@
           "name": "operations_assistant_message_id_conversation_id_messages_id_conversation_id_fk",
           "tableFrom": "operations",
           "tableTo": "messages",
-          "columnsFrom": [
-            "assistant_message_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["assistant_message_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1100,14 +1054,8 @@
           "name": "voice_activities_session_id_conversation_id_voice_sessions_id_conversation_id_fk",
           "tableFrom": "voice_activities",
           "tableTo": "voice_sessions",
-          "columnsFrom": [
-            "session_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["session_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1115,14 +1063,8 @@
           "name": "voice_activities_user_message_id_conversation_id_messages_id_conversation_id_fk",
           "tableFrom": "voice_activities",
           "tableTo": "messages",
-          "columnsFrom": [
-            "user_message_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["user_message_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1130,14 +1072,8 @@
           "name": "voice_activities_assistant_message_id_conversation_id_messages_id_conversation_id_fk",
           "tableFrom": "voice_activities",
           "tableTo": "messages",
-          "columnsFrom": [
-            "assistant_message_id",
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "conversation_id"
-          ],
+          "columnsFrom": ["assistant_message_id", "conversation_id"],
+          "columnsTo": ["id", "conversation_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1284,12 +1220,7 @@
             "account_id",
             "operation_kind"
           ],
-          "columnsTo": [
-            "id",
-            "conversation_id",
-            "account_id",
-            "kind"
-          ],
+          "columnsTo": ["id", "conversation_id", "account_id", "kind"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1322,11 +1253,7 @@
     "public.conversation_status": {
       "name": "conversation_status",
       "schema": "public",
-      "values": [
-        "active",
-        "archived",
-        "deleted"
-      ]
+      "values": ["active", "archived", "deleted"]
     },
     "public.generation_failure": {
       "name": "generation_failure",
@@ -1344,56 +1271,32 @@
     "public.handoff_kind": {
       "name": "handoff_kind",
       "schema": "public",
-      "values": [
-        "job",
-        "event"
-      ]
+      "values": ["job", "event"]
     },
     "public.message_modality": {
       "name": "message_modality",
       "schema": "public",
-      "values": [
-        "text",
-        "voice"
-      ]
+      "values": ["text", "voice"]
     },
     "public.message_role": {
       "name": "message_role",
       "schema": "public",
-      "values": [
-        "user",
-        "assistant"
-      ]
+      "values": ["user", "assistant"]
     },
     "public.message_state": {
       "name": "message_state",
       "schema": "public",
-      "values": [
-        "pending",
-        "streaming",
-        "completed",
-        "failed",
-        "interrupted"
-      ]
+      "values": ["pending", "streaming", "completed", "failed", "interrupted"]
     },
     "public.operation_kind": {
       "name": "operation_kind",
       "schema": "public",
-      "values": [
-        "text",
-        "voice"
-      ]
+      "values": ["text", "voice"]
     },
     "public.operation_state": {
       "name": "operation_state",
       "schema": "public",
-      "values": [
-        "pending",
-        "running",
-        "completed",
-        "failed",
-        "interrupted"
-      ]
+      "values": ["pending", "running", "completed", "failed", "interrupted"]
     },
     "public.voice_activity_state": {
       "name": "voice_activity_state",
