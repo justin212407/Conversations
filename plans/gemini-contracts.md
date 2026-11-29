@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 depends: [workspace, workspace-browser-regression, gemini-live-probe]
 specs:
   - specs/architecture.md
@@ -9,6 +9,7 @@ specs:
   - specs/api/gemini-voice-storage.md
   - specs/screens/workspace.md
 issues: [40]
+pr: 46
 ---
 
 # Plan: Accept the Gemini voice contract and provider capability path
@@ -35,7 +36,7 @@ The voice behavior/storage contract, desired API/workspace flow and architecture
 - [x] Exact free-project/key, billing state and both model quotas are verified before inference.
 - [x] Bounded real request-scoped transcription and explicit seeded/empty-history Live audio behavior are recorded honestly, with joined cleanup and no paid fallback.
 - [x] All active provider/API/workspace assumptions and implementation plans agree; scoped Markdown/link/diff/plan checks pass.
-- [ ] Independent specification, standards and actual separate-model review clear the exact stage; this contract/proof stage merges before its dependents.
+- [x] Independent specification, standards and actual separate-model review clear the exact stage; this contract/proof stage merges before its dependents.
 
 ## Risks / unknowns
 
@@ -43,7 +44,7 @@ ASR terminal response gives request attribution, not perfect recognition. Native
 
 ## Notes
 
-Started from main `bbcd12a` on the owner's explicit instruction to complete #40. User re-enabled normal Brave debugging for current zero-cost account proof. The [bounded observed proof](../docs/gemini-voice-contract-probe.md) passes three ASR requests/three cleanly closed Live sockets across two distinct runs, including empty/seeded history and concurrent output before ASR completion. No application microphone/PostgreSQL acceptance is claimed. Browser/control/account captures remain private. The original completed probe and predecessor plans stay frozen; application voice is still unimplemented.
+Started from main `bbcd12a` on the owner's explicit instruction to complete #40. User re-enabled normal Brave debugging for current zero-cost account proof. The [bounded observed proof](../docs/gemini-voice-contract-probe.md) passes three ASR requests/three cleanly closed Live sockets across two distinct runs, including empty/seeded history and concurrent output before ASR completion. Independent specification/standards reviews clear corrected functional head `5e1fb328`; actual local Command Code free Glyph reviewed the full diff, identified only the API table break, and approved its correction with no tools. Scoped formatting/link/diff/DAG checks pass. Hosted run `46204230059` did not start because of the verified account billing lock (zero job steps); the owner's existing reviewed-local-check waiver applies. This closeout receives a final metadata review before merge. No application microphone/PostgreSQL acceptance is claimed. Browser/control/account captures remain private. The original completed probe and predecessor plans stay frozen; application voice is still unimplemented.
 
 ## Follow-ups
 
