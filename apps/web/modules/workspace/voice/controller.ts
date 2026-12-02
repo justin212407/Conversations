@@ -11,6 +11,13 @@ import { WorkspaceError, userError, type WorkspaceVoiceApi } from "../api"
 import { type PendingIntent, pendingRequests } from "../pending"
 import { openVoiceAudio, type OpenVoiceAudio, type VoiceAudio } from "./audio"
 import type { SpeechEvent } from "./input"
+import {
+  documentVoiceMediaOwner,
+  MEDIA_BUSY,
+  MEDIA_CLEANUP_FAILURE,
+  type VoiceMediaOwner,
+  type VoiceMediaLease,
+} from "./ownership"
 
 type VoiceIntent = Extract<PendingIntent, { kind: "voice" }>
 export type VoiceState = {
@@ -110,7 +117,7 @@ export const connectVoiceSocket: ConnectVoiceSocket = (url, callbacks) => {
       } catch {
         /* Close event remains owned. */
       }
-      closing = bounded(closed, 2000).finally(() => {
+      closing = closed.finally(() => {
         if (socket.readyState === WebSocket.CLOSED) {
           socket.onmessage = socket.onerror = socket.onclose = null
           socket.onopen = null
@@ -118,22 +125,6 @@ export const connectVoiceSocket: ConnectVoiceSocket = (url, callbacks) => {
       })
       return closing
     },
-  }
-}
-async function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("Voice cleanup timed out")),
-          ms
-        )
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
   }
 }
 type Activity = {
@@ -149,6 +140,7 @@ type Activity = {
   acknowledged: boolean
 }
 type Run = {
+  lease: VoiceMediaLease
   abort: AbortController
   closing: boolean
   joined: boolean
@@ -172,6 +164,7 @@ export function createVoiceController(options: {
   openAudio?: OpenVoiceAudio
   connectSocket?: ConnectVoiceSocket
   uuid?: () => string
+  mediaOwner?: VoiceMediaOwner
 }) {
   let state: VoiceState = {
       ...initialVoiceState(),
@@ -185,10 +178,36 @@ export function createVoiceController(options: {
     poll: ReturnType<typeof setTimeout> | undefined,
     ending: { id: string; promise: Promise<void> } | undefined
   const uuid = options.uuid ?? (() => crypto.randomUUID())
+  const media = options.mediaOwner ?? documentVoiceMediaOwner()
+  function mediaState(value: VoiceState): VoiceState {
+    const phase = media.snapshot()
+    const owns = media.owns(run?.lease)
+    const pending =
+      phase === "closing" ||
+      ((phase === "opening" || phase === "active") && !owns)
+    const failed = phase === "failed"
+    const blocked = failed
+      ? MEDIA_CLEANUP_FAILURE
+      : pending && !owns
+        ? MEDIA_BUSY
+        : null
+    return {
+      ...value,
+      cleanupPending: pending,
+      cleanupFailed: failed,
+      error:
+        blocked ??
+        (value.error === MEDIA_CLEANUP_FAILURE || value.error === MEDIA_BUSY
+          ? failure
+          : value.error),
+    }
+  }
   function emit(patch: Partial<VoiceState>) {
-    state = { ...state, ...patch }
+    state = mediaState({ ...state, ...patch })
     if (!disposed) options.onChange(state)
   }
+  const unsubscribeMedia = media.subscribe(() => emit({}))
+  state = mediaState(state)
   function active(owner: Run) {
     return !disposed && run === owner && !owner.closing
   }
@@ -215,23 +234,8 @@ export function createVoiceController(options: {
     owner.audio?.capture(false)
     owner.audio?.interrupt()
     owner.abort.abort()
-    if (run === owner) emit({ cleanupPending: true })
-    owner.localClose = Promise.all([
-      bounded(owner.audio?.close() ?? Promise.resolve(), 2000),
-      owner.socket?.close() ?? Promise.resolve(),
-    ]).then(() => {})
-    void owner.localClose.then(
-      () => {
-        if (run === owner) emit({ cleanupPending: false })
-      },
-      () => {
-        if (run === owner) {
-          failure =
-            "Voice cleanup could not be confirmed. Reload this page before starting voice again."
-          emit({ cleanupPending: false, cleanupFailed: true, error: failure })
-        }
-      }
-    )
+    owner.localClose = owner.lease.close()
+    void owner.localClose.catch(() => {})
     return owner.localClose
   }
   function pollStatus() {
@@ -525,7 +529,18 @@ export function createVoiceController(options: {
       state.cleanupFailed
     )
       return
+    let lease: VoiceMediaLease
+    try {
+      lease = media.claim()
+    } catch {
+      emit({
+        error:
+          media.snapshot() === "failed" ? MEDIA_CLEANUP_FAILURE : MEDIA_BUSY,
+      })
+      return
+    }
     const owner: Run = {
+      lease,
       abort: new AbortController(),
       closing: false,
       joined: false,
@@ -545,27 +560,22 @@ export function createVoiceController(options: {
         )
     }, VOICE_LIMITS.setupMs)
     try {
-      const audio = await (options.openAudio ?? openVoiceAudio)({
-        signal: owner.abort.signal,
-        onSpeech: (event) => speech(owner, event),
-        onFailure: () => {
-          if (active(owner))
-            stop(
-              "Microphone or playback stopped. Check the session, then start again."
-            )
-        },
-      })
+      const audio = await lease.acquire(() =>
+        (options.openAudio ?? openVoiceAudio)({
+          signal: owner.abort.signal,
+          ownership: lease,
+          onSpeech: (event) => speech(owner, event),
+          onFailure: () => {
+            if (active(owner))
+              stop(
+                "Microphone or playback stopped. Check the session, then start again."
+              )
+          },
+        })
+      )
       owner.audio = audio
       if (!active(owner)) {
-        try {
-          await bounded(audio.close(), 2000)
-        } catch {
-          if (run === owner && !disposed) {
-            failure =
-              "Voice cleanup could not be confirmed. Reload this page before starting voice again."
-            emit({ cleanupFailed: true, error: failure, phase: "failed" })
-          }
-        }
+        await lease.close().catch(() => {})
         return
       }
       opening = false
@@ -642,6 +652,7 @@ export function createVoiceController(options: {
             )
         },
       })
+      lease.own(owner.socket.close)
     } catch (error) {
       if (run !== owner || disposed) {
         if (
@@ -763,6 +774,7 @@ export function createVoiceController(options: {
       if (disposed) return
       stop()
       disposed = true
+      unsubscribeMedia()
       clearTimeout(poll)
     },
   }

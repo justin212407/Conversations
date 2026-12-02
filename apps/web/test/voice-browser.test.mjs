@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { build, stop } from "esbuild"
 import { chromium } from "playwright"
 
-async function fixture(t, unsupportedRate = false) {
+async function fixture(t, unsupportedRate = false, rejectClose = false) {
   const directory = await mkdtemp(
     join(tmpdir(), "conversations-voice-audio-test-")
   )
@@ -68,14 +68,22 @@ async function fixture(t, unsupportedRate = false) {
   browser = await chromium.launch({ headless: true })
   const page = await browser.newPage()
   if (unsupportedRate)
-    await page.addInitScript(() => {
-      const Native = globalThis.AudioContext
-      globalThis.AudioContext = class extends Native {
-        constructor() {
-          super({ sampleRate: 48000 })
+    await page.addInitScript(
+      ({ rejectClose }) => {
+        const Native = globalThis.AudioContext
+        globalThis.AudioContext = class extends Native {
+          constructor(options) {
+            super({ sampleRate: 48000 })
+            this.rejectClose = rejectClose && options?.sampleRate === 16000
+          }
+          async close() {
+            await super.close()
+            if (this.rejectClose) throw new Error("Synthetic unconfirmed close")
+          }
         }
-      }
-    })
+      },
+      { rejectClose }
+    )
   await page.goto("http://127.0.0.1:" + server.address().port)
   await page.getByRole("button", { name: "Initialize synthetic audio" }).click()
   await page
@@ -170,5 +178,23 @@ test("a platform that ignores the16k request is rejected and closes real tracks/
   assert.deepEqual(result.contextStates, ["closed"])
   assert.deepEqual(result.tracks, ["ended"])
   assert.equal(result.frames, 0)
+  await page.evaluate(() => globalThis.voiceAudioFixture.close())
+})
+
+test("failed initialization retains a rejected real-context close across replacement controllers in the same document", async (t) => {
+  const page = await fixture(t, true, true)
+  const failed = await page.evaluate(() => globalThis.voiceAudioFixture.stats())
+  assert.deepEqual(failed.contextStates, ["closed"])
+  assert.deepEqual(failed.tracks, ["ended"])
+  assert.equal(failed.ownership, "failed")
+  const replacement = await page.evaluate(() =>
+    globalThis.voiceAudioFixture.tryReplacement()
+  )
+  assert.equal(replacement.cleanupFailed, true)
+  assert.equal(replacement.admissions, 0)
+  assert.equal(
+    (await page.evaluate(() => globalThis.voiceAudioFixture.stats())).requested,
+    1
+  )
   await page.evaluate(() => globalThis.voiceAudioFixture.close())
 })

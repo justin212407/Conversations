@@ -25,6 +25,10 @@ import type {
   OpenVoiceAudio,
 } from "../modules/workspace/voice/audio"
 import type { SpeechEvent } from "../modules/workspace/voice/input"
+import {
+  createVoiceMediaOwner,
+  type VoiceMediaOwner,
+} from "../modules/workspace/voice/ownership"
 
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (error: unknown) => void
@@ -44,8 +48,10 @@ function fixture(
     start?: WorkspaceVoiceApi["start"]
     end?: WorkspaceVoiceApi["end"]
     closeAudio?: () => Promise<void>
+    closeSocket?: () => Promise<void>
     storageFailure?: boolean
     intent?: Extract<PendingIntent, { kind: "voice" }>
+    mediaOwner?: VoiceMediaOwner
   } = {}
 ) {
   const accountId = randomUUID(),
@@ -106,6 +112,7 @@ function fixture(
     },
   }
   const controller = createVoiceController({
+    mediaOwner: settings.mediaOwner ?? createVoiceMediaOwner(),
     accountId,
     conversationId,
     pending,
@@ -124,6 +131,7 @@ function fixture(
         },
         async close() {
           socketCloses++
+          await settings.closeSocket?.()
           callbacks?.closed()
         },
       }
@@ -522,4 +530,112 @@ test("the fixed session deadline stops capture and settles admission without ren
   assert.equal(f.counts().permissionCalls, 1)
   assert.equal(f.starts.length, 1)
   assert.equal(voiceBusy(f.controller.snapshot()), false)
+})
+
+test("replacement controllers wait for old audio and socket joins instead of resetting cleanup flags", async (t) => {
+  for (const resource of ["audio", "socket"]) {
+    const mediaOwner = createVoiceMediaOwner(),
+      cleanup = deferred<void>()
+    const old = fixture(t, {
+      mediaOwner,
+      ...(resource === "audio"
+        ? { closeAudio: () => cleanup.promise }
+        : { closeSocket: () => cleanup.promise }),
+    })
+    await old.controller.start()
+    old.ready()
+    old.controller.close()
+    const replacement = fixture(t, { mediaOwner })
+    await replacement.controller.start()
+    assert.equal(replacement.counts().permissionCalls, 0)
+    assert.equal(replacement.controller.snapshot().cleanupPending, true)
+    cleanup.resolve()
+    await flush()
+    await replacement.controller.start()
+    assert.equal(replacement.counts().permissionCalls, 1)
+    replacement.controller.close()
+    await flush()
+    assert.equal(mediaOwner.snapshot(), "free")
+  }
+})
+
+test("failed cleanup stays owned across multiple controller/account replacements", async (t) => {
+  for (const resource of ["audio", "socket"]) {
+    const mediaOwner = createVoiceMediaOwner()
+    const close = async () => {
+      throw new Error("PRIVATE_UNJOINED_RESOURCE")
+    }
+    const old = fixture(t, {
+      mediaOwner,
+      ...(resource === "audio"
+        ? { closeAudio: close }
+        : { closeSocket: close }),
+    })
+    await old.controller.start()
+    old.ready()
+    old.controller.close()
+    await flush()
+    for (let i = 0; i < 2; i++) {
+      const replacement = fixture(t, { mediaOwner })
+      await replacement.controller.start()
+      assert.equal(replacement.counts().permissionCalls, 0)
+      assert.equal(replacement.starts.length, 0)
+      assert.equal(replacement.controller.snapshot().cleanupFailed, true)
+      assert.ok(
+        !JSON.stringify(replacement.controller.snapshot()).includes("PRIVATE")
+      )
+      replacement.controller.close()
+    }
+    assert.equal(mediaOwner.snapshot(), "failed")
+  }
+})
+
+test("late permission remains owned across replacement until its actual resource closes", async (t) => {
+  const mediaOwner = createVoiceMediaOwner(),
+    permission = deferred<VoiceAudio>(),
+    cleanup = deferred<void>()
+  const old = fixture(t, {
+    mediaOwner,
+    openAudio: () => permission.promise,
+    closeAudio: () => cleanup.promise,
+  })
+  const starting = old.controller.start()
+  old.controller.close()
+  const replacement = fixture(t, { mediaOwner })
+  await replacement.controller.start()
+  assert.equal(replacement.counts().permissionCalls, 0)
+  permission.resolve(old.audio)
+  await flush()
+  assert.equal(old.counts().closes, 1)
+  assert.equal(replacement.controller.snapshot().cleanupPending, true)
+  cleanup.resolve()
+  await starting
+  await flush()
+  await replacement.controller.start()
+  assert.equal(replacement.counts().permissionCalls, 1)
+  assert.equal(old.starts.length, 0)
+})
+
+test("failed setup cleanup is retained before any VoiceAudio handoff", async (t) => {
+  const mediaOwner = createVoiceMediaOwner()
+  let closeCalls = 0
+  const old = fixture(t, {
+    mediaOwner,
+    openAudio: async ({ ownership }) => {
+      ownership.own(async () => {
+        closeCalls++
+        throw Error("PRIVATE_CONTEXT_CLOSE")
+      })
+      throw Error("PRIVATE_SETUP_ERROR")
+    },
+  })
+  await old.controller.start()
+  old.controller.close()
+  await flush()
+  const replacement = fixture(t, { mediaOwner })
+  await replacement.controller.start()
+  assert.equal(closeCalls, 1)
+  assert.equal(old.starts.length, 0)
+  assert.equal(replacement.counts().permissionCalls, 0)
+  assert.equal(replacement.controller.snapshot().cleanupFailed, true)
 })

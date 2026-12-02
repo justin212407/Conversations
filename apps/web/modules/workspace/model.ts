@@ -22,6 +22,7 @@ import {
   type ConnectVoiceSocket,
 } from "./voice/controller"
 import type { OpenVoiceAudio } from "./voice/audio"
+import type { VoiceMediaOwner } from "./voice/ownership"
 type Connection = ReturnType<typeof createConversationConnection>
 export type WorkspaceState = {
   account: "loading" | "ready" | "error"
@@ -100,6 +101,7 @@ export function createWorkspaceStore(options: {
   uuid?: () => string
   voiceAudio?: OpenVoiceAudio
   voiceSocket?: ConnectVoiceSocket
+  voiceMediaOwner?: VoiceMediaOwner
 }) {
   let state = initial(),
     running = false,
@@ -179,6 +181,7 @@ export function createWorkspaceStore(options: {
       uuid,
       openAudio: options.voiceAudio,
       connectSocket: options.voiceSocket,
+      mediaOwner: options.voiceMediaOwner,
       onChange: (next) => {
         if (!current(session, id, selected) || voice !== selectedVoice) return
         const wasBusy = voiceBusy(state.voice)

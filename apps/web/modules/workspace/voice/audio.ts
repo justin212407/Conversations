@@ -1,5 +1,6 @@
 import { VOICE_LIMITS } from "@conversations/shared"
 import { speechDetector, type SpeechEvent } from "./input"
+import type { VoiceMediaLease } from "./ownership"
 
 export interface VoiceAudio {
   capture(enabled: boolean): void
@@ -10,12 +11,14 @@ export interface VoiceAudio {
 }
 export type OpenVoiceAudio = (options: {
   signal: AbortSignal
+  ownership: VoiceMediaLease
   onSpeech: (event: SpeechEvent) => void
   onFailure: () => void
 }) => Promise<VoiceAudio>
 
 /** Actual browser adapter. No device is requested until explicit Start calls it. */
 export const openVoiceAudio: OpenVoiceAudio = async (options) => {
+  if (options.signal.aborted) throw new Error("Voice cancelled")
   if (
     !globalThis.isSecureContext ||
     !navigator.mediaDevices?.getUserMedia ||
@@ -95,7 +98,10 @@ export const openVoiceAudio: OpenVoiceAudio = async (options) => {
   function failed() {
     if (!closing) options.onFailure()
   }
+  // This capability exists before context/worklet setup can throw or await.
+  // A rejected initialization close remains owned even without a VoiceAudio handoff.
   options.signal.addEventListener("abort", abort, { once: true })
+  options.ownership.own(close)
   try {
     if (options.signal.aborted) throw new Error("Voice cancelled")
     context = new AudioContext({

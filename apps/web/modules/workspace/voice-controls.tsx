@@ -52,7 +52,7 @@ export function VoiceControls({
         <div className="min-w-0 flex-1">
           <p role="status" aria-live="polite" className="text-sm font-medium">
             {voice.cleanupPending
-              ? "Closing microphone and playback…"
+              ? "Waiting for voice audio to finish…"
               : labels[voice.phase]}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">

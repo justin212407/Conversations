@@ -4,6 +4,12 @@ import {
   openVoiceAudio,
   type VoiceAudio,
 } from "../modules/workspace/voice/audio"
+import {
+  documentVoiceMediaOwner,
+  type VoiceMediaLease,
+} from "../modules/workspace/voice/ownership"
+import { createVoiceController } from "../modules/workspace/voice/controller"
+import { pendingRequests } from "../modules/workspace/pending"
 
 const nativeContext = globalThis.AudioContext
 const contexts: AudioContext[] = []
@@ -15,6 +21,7 @@ class ObservedContext extends nativeContext {
 }
 globalThis.AudioContext = ObservedContext
 let audio: VoiceAudio | undefined,
+  lease: VoiceMediaLease | undefined,
   source: AudioContext | undefined,
   gain: GainNode | undefined,
   stream: MediaStream | undefined,
@@ -47,28 +54,32 @@ async function initialize() {
   oscillator.start()
   await source.resume()
   stream = destination.stream
-  audio = await openVoiceAudio({
-    signal: controller.signal,
-    onSpeech(event) {
-      if (event.type === "start") starts++
-      if (event.type === "end") ends++
-      if (event.type === "audio") {
-        frames++
-        if (event.pcm.byteLength !== 3200) malformed++
-        const data = new DataView(
-          event.pcm.buffer,
-          event.pcm.byteOffset,
-          event.pcm.byteLength
-        )
-        for (let i = 0; i < event.pcm.byteLength; i += 2)
-          maxSample = Math.max(maxSample, Math.abs(data.getInt16(i, true)))
-      }
-    },
-    onFailure() {
-      failures++
-      void audio?.close()
-    },
-  })
+  lease = documentVoiceMediaOwner().claim()
+  audio = await lease.acquire(() =>
+    openVoiceAudio({
+      signal: controller.signal,
+      ownership: lease!,
+      onSpeech(event) {
+        if (event.type === "start") starts++
+        if (event.type === "end") ends++
+        if (event.type === "audio") {
+          frames++
+          if (event.pcm.byteLength !== 3200) malformed++
+          const data = new DataView(
+            event.pcm.buffer,
+            event.pcm.byteOffset,
+            event.pcm.byteLength
+          )
+          for (let i = 0; i < event.pcm.byteLength; i += 2)
+            maxSample = Math.max(maxSample, Math.abs(data.getInt16(i, true)))
+        }
+      },
+      onFailure() {
+        failures++
+        void lease?.close().catch(() => {})
+      },
+    })
+  )
   audio.capture(true)
   document.querySelector("button")!.textContent = "Ready"
 }
@@ -96,6 +107,7 @@ const fixture = {
     contextStates: contexts.map((c) => c.state),
     sourceRate: source?.sampleRate,
     tracks: stream?.getTracks().map((t) => t.readyState),
+    ownership: documentVoiceMediaOwner().snapshot(),
   }),
   speak(value: number) {
     gain!.gain.value = value
@@ -131,8 +143,38 @@ const fixture = {
   },
   async close() {
     controller.abort()
-    await audio?.close()
+    await lease?.close().catch(() => {})
     await source?.close()
+  },
+  async tryReplacement() {
+    let admissions = 0
+    const id = crypto.randomUUID()
+    const replacement = createVoiceController({
+      accountId: crypto.randomUUID(),
+      conversationId: id,
+      pending: pendingRequests(() => sessionStorage),
+      intent: null,
+      onChange() {},
+      api: {
+        start: async () => {
+          admissions++
+          throw new Error("Unexpected admission")
+        },
+        status: async () => {
+          throw new Error("Unexpected status")
+        },
+        end: async () => {
+          throw new Error("Unexpected Stop")
+        },
+        ticket: async () => {
+          throw new Error("Unexpected ticket")
+        },
+      },
+    })
+    await replacement.start()
+    const result = { ...replacement.snapshot(), admissions }
+    replacement.close()
+    return result
   },
   stall() {
     const end = performance.now() + 750
