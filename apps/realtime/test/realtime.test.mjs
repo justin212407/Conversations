@@ -94,9 +94,22 @@ test("tickets use actual Clerk verification, ownership/exact Origin, sixty-secon
         .statusCode,
       status
     )
-  const issued = await f.ticket(mine.id),
-    ttl = await f.redis.pttl(key(f, "ticket", issued.ticket))
-  assert.ok(ttl > 58000 && ttl <= 60000)
+  const beforeIssue = Date.now(),
+    issued = await f.ticket(mine.id),
+    afterIssue = Date.now(),
+    expiresAt = Date.parse(issued.expiresAt),
+    tokenExpiresAt =
+      JSON.parse(Buffer.from(f.tokens.alice.split(".")[1], "base64url")).exp *
+      1000
+  // PXAT stores a host-clock deadline; a VM Redis clock can make PTTL exceed
+  // 60 seconds slightly. Assert the actual deadline rather than clock equality.
+  assert.equal(
+    await f.redis.pexpiretime(key(f, "ticket", issued.ticket)),
+    expiresAt
+  )
+  assert.ok(expiresAt >= Math.min(beforeIssue + 60000, tokenExpiresAt))
+  assert.ok(expiresAt <= Math.min(afterIssue + 60000, tokenExpiresAt))
+  assert.ok(await f.redis.pttl(key(f, "ticket", issued.ticket)) > 0)
   assert.equal(new URL(issued.url).searchParams.get("ticket"), issued.ticket)
   assert.ok(!JSON.stringify(issued).includes(f.tokens.alice))
   const requests = await Promise.all(

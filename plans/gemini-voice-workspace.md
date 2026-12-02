@@ -19,7 +19,7 @@ The agreed voice screen flow, verified PCM processing, natural interruption, bou
 
 ## Approach
 
-1. Add provider-free client transport/controller seams using existing account/token/configuration inputs and bounded unresolved intent identity. Obtain permission before admission; never request microphone in text mode or auto-start on reload.
+1. Absorb the browser media/control follow-up from [gemini-voice-relay](gemini-voice-relay.md) through this plan's existing approach and validation. Add provider-free client transport/controller seams using existing account/token/configuration inputs and bounded unresolved intent identity. Obtain permission before admission; never request microphone in text mode or auto-start on reload.
 2. Capture through a verified actual16kHz AudioContext/worklet, bounded PCM/pre-roll and natural speech/silence detection. Fail unsupported audio safely rather than relabeling samples. Send only registered activity frames/controls; discard buffered audio on disconnect.
 3. Decode declared24kHz output, bound scheduling, clear sources immediately on new speech/Stop/identity change and acknowledge only the exact final drained frame. Captions remain provisional beside authoritative stored messages.
 4. Add accessible starting/listening/transcribing/speaking/ending/interrupted feedback and Start/Stop/Check controls. Preserve draft/history and text-after-denial/failure; voice cannot use text-worker retry.
@@ -27,7 +27,7 @@ The agreed voice screen flow, verified PCM processing, natural interruption, bou
 
 ## Validation
 
-- [ ] Explicit permission/admission flow, byte/rate/VAD/frame handling and bounded intent/connection ownership pass focused tests.
+- [ ] Explicit permission/admission flow, byte/rate/VAD/frame handling and bounded intent/connection ownership pass focused tests (deferred from [gemini-voice-relay](gemini-voice-relay.md)).
 - [ ] Playback, exact final-frame acknowledgement, immediate interruption and all late permission/account/navigation/Stop cleanup paths pass.
 - [ ] Existing text/renderer/service-backed browser behavior remains valid, with zero text-mode microphone access.
 - [ ] Appropriate frontend/type/lint/build/browser checks and independent review pass; workspace stage merges before final voice acceptance.

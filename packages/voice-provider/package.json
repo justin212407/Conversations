@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@conversations/service-runtime": "workspace:*",
-    "ws": "8.22.1"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@workspace/typescript-config": "workspace:*",

@@ -44,7 +44,7 @@
       "minimatch@3.1.2": "3.1.5",
       "flatted@3.3.3": "3.4.2",
       "picomatch@2.3.1": "2.3.2",
-      "@google/genai@2.32.0>ws": "8.22.1",
+      "@google/genai@2.32.0>ws": "8.23.1",
       "brace-expansion@1.1.12": "1.1.20",
       "brace-expansion@5.0.6": "5.0.12",
       "fast-uri@3.1.2": "3.1.7",
@@ -52,7 +52,9 @@
       "nanoid@3.3.11": "3.3.18",
       "source-map-js@1.2.1": "1.2.2",
       "@babel/helper-compilation-targets@7.28.6>browserslist": "4.29.3",
-      "@ai-sdk/provider-utils@3.0.44>undici": "6.29.1"
+      "@ai-sdk/provider-utils@3.0.44>undici": "6.29.1",
+      "ws@>=8.0.0 <8.23.1": "8.23.1",
+      "cross-spawn@7.0.6": "7.1.2"
     },
     "patchedDependencies": {
       "@convex-dev/agent@0.2.12": "patches/@convex-dev__agent@0.2.12.patch"

@@ -9,8 +9,14 @@ export async function createConversationApi(t, options = {}) {
   const database = await createTestDatabase()
   let app
   t.after(async () => {
-    if (app) await app.close()
-    await database.close()
+    try {
+      if (app)
+        await app.close().catch((error) => {
+          if (!options.allowCloseFailure) throw error
+        })
+    } finally {
+      await database.close()
+    }
   })
   await migrateDatabase(database.pool)
   const keys = await generateKeyPair("RS256")
@@ -41,6 +47,7 @@ export async function createConversationApi(t, options = {}) {
   }
   const store = new ConversationStore(database.pool)
   const logs = []
+  const voice = options.voice?.(store, auth)
   app = createApi(
     loadConfig("api", {
       DATABASE_URL: database.connectionString,
@@ -52,7 +59,9 @@ export async function createConversationApi(t, options = {}) {
     store,
     auth,
     { write: (value) => logs.push(value) },
-    options.realtime?.(store, auth)
+    options.realtime?.(store, auth),
+    options.diagnostics,
+    voice
   )
   const request = (method, url, payload, actor = "alice", headers = {}) =>
     app.inject({
@@ -72,5 +81,5 @@ export async function createConversationApi(t, options = {}) {
       )
     return result.json()
   }
-  return { ...database, app, request, create, store, logs, tokens }
+  return { ...database, app, request, create, store, logs, tokens, auth, voice }
 }
