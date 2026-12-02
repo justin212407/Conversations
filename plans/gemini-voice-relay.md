@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [gemini-voice-persistence, gemini-voice-provider]
 specs:
   - specs/api/conversations.md
