@@ -51,6 +51,7 @@ Absorbs the contract stage's authenticated transport, activity authority, diagno
 
 ## Follow-ups
 
-- Deferred to plan: [gemini-voice-workspace](gemini-voice-workspace.md) implements continuous browser capture/VAD, playback and workspace controls after this relay merges.
-- Deferred to plan: [gemini-voice-acceptance](gemini-voice-acceptance.md) verifies the actual free-project application microphone, durable history/reload/context and failure lifecycle after workspace integration.
-- Tracked as: #40 remains open for complete voice acceptance; draft PRs #44/#45 stay blocked until that issue is verified, closed and merged. Deployment remains #26.
+- Deferred to [gemini-voice-workspace](gemini-voice-workspace.md) — continuous browser capture/VAD, playback and workspace controls after this relay merges; its approach and validation explicitly absorb this follow-up.
+- Deferred to [gemini-voice-acceptance](gemini-voice-acceptance.md) — actual free-project application microphone, durable history/reload/context and failure lifecycle after workspace integration; its approach and validation explicitly absorb this follow-up.
+- Issue [#40](https://github.com/justin212407/Conversations/issues/40) — complete voice acceptance remains open; draft PRs #44/#45 stay blocked until it is verified, closed and merged.
+- Issue [#26](https://github.com/justin212407/Conversations/issues/26) — deployed security and release evidence.
