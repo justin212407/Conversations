@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [gemini-voice-relay]
 specs:
   - specs/screens/workspace.md
