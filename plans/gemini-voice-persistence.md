@@ -1,11 +1,12 @@
 ---
-status: in-progress
+status: done
 depends: [gemini-contracts]
 specs:
   - specs/api/gemini-voice-storage.md
   - specs/behaviors/gemini-voice.md
   - specs/behaviors/conversation-lifecycle.md
 issues: [40]
+pr: 47
 ---
 
 # Plan: Persist owned Gemini voice sessions and activities
@@ -28,11 +29,11 @@ Voice session admission, request replay, text/voice exclusion, activity/message 
 
 ## Validation
 
-- [ ] Additive migrations/constraints and shared voice projections pass checks without changing existing Convex data or text behavior.
-- [ ] Account ownership, cross-mode/concurrent admission and global request replay/conflict preserve one active operation.
-- [ ] Stable activity/message identities, ordered completion/interruption and transactional event replay preserve repeated equal utterances.
-- [ ] Ending, expiry/restart, stale tokens and malformed/future/duplicate transitions fail safely without rewriting completed history.
-- [ ] Appropriate PostgreSQL/shared/type/build/lint tests and independent review pass; stage is merged before relay integration.
+- [x] Additive migrations/constraints and shared voice projections pass checks without changing existing Convex data or text behavior.
+- [x] Account ownership, cross-mode/concurrent admission and global request replay/conflict preserve one active operation.
+- [x] Stable activity/message identities, ordered completion/interruption and transactional event replay preserve repeated equal utterances.
+- [x] Ending, expiry/restart, stale tokens and malformed/future/duplicate transitions fail safely without rewriting completed history.
+- [x] Appropriate PostgreSQL/shared/type/build/lint tests and independent review pass; stage is merged before relay integration.
 
 ## Risks / unknowns
 
@@ -40,7 +41,7 @@ Late ASR/provider completion and concurrent stop/start must serialize correctly.
 
 ## Notes
 
-Absorbs the contract stage's durable admission/history/outbox/recovery requirements. The generic trusted-adapter helper is insufficient without the session fence; deepen existing write ownership rather than creating a competing protocol.
+Absorbs the contract stage's durable admission/history/outbox/recovery requirements. Functional head `ae4c7509` passes 72 actual scoped tests (database 23, shared 7, API 12, worker 12, realtime 18), relevant builds/typechecks and lint with only three existing shared validation-test warnings. Independent specification review reports zero findings; standards reports zero hard violations and one optional named-scope readability suggestion. The existing store argument convention is retained; ownership is validated before mutations. Actual local Command Code free Glyph approved ledger/SQL and shared/API/test source in two complete scoped parts with zero tools; generated snapshot correctness was checked by both internal axes. Embedded PR screenshots/recording demonstrate ten actual focused PostgreSQL tests, and temporary local media was removed after upload readback. Hosted CI is subject to the verified account billing lock and the owner's existing reviewed-local-check waiver; no hosted pass is claimed. Final plan metadata is independently reviewed before merge; the relay waits for both foundation merges. The generic trusted-adapter helper is insufficient without the session fence; deepen existing write ownership rather than creating a competing protocol.
 
 ## Follow-ups
 
