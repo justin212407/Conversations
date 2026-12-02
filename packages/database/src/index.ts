@@ -19,3 +19,5 @@ export {
   isUuid,
 } from "./errors.js"
 export { type Operation, admission } from "./commands.js"
+
+export { VoiceSessions, type VoiceResponseProof } from "./voice.js"
