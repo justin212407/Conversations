@@ -84,10 +84,20 @@ export class VoiceConnection {
   private generation = 0
   private closing = false
   private finishing: Promise<void> | undefined
+  private settlementReceipt:
+    | {
+        status: "ended" | "failed" | "interrupted"
+        failureCode?: GenerationFailure
+      }
+    | undefined
+  private settlementRecovery: Promise<void> | undefined
   private serial: Promise<void> = Promise.resolve()
   private queuedBytes = 0
   private queuedItems = 0
-  private requests = new Set<string>()
+  private requests = new Map<
+    string,
+    { generation: number; registered: boolean }
+  >()
   private checkWork: Promise<void> | undefined
   private alive = true
   private counted = true
@@ -338,23 +348,31 @@ export class VoiceConnection {
         this.scheduleFinish("ended")
         return
       }
-      if (
-        control?.type === "activity.start" &&
-        !this.requests.has(control.clientRequestId)
-      ) {
-        if (this.requests.size >= 4096)
-          throw new VoiceProviderError("output_limit")
-        this.requests.add(control.clientRequestId)
-        this.generation++
-        this.cancel(this.current)
+      if (control?.type === "activity.start") {
+        const known = this.requests.get(control.clientRequestId)
+        if (
+          !known ||
+          (!known.registered && known.generation !== this.generation)
+        ) {
+          if (!known && this.requests.size >= 4096)
+            throw new VoiceProviderError("output_limit")
+          this.generation++
+          this.requests.set(control.clientRequestId, {
+            generation: this.generation,
+            registered: false,
+          })
+          this.cancel(this.current)
+        }
       }
       const generation = this.generation
       const cost = bytes.length + 128
       if (
-        ++this.queuedItems > 4096 ||
-        (this.queuedBytes += cost) > VOICE_LIMITS.bufferBytes
+        this.queuedItems + 1 > 4096 ||
+        this.queuedBytes + cost > VOICE_LIMITS.bufferBytes
       )
         throw new VoiceProviderError("output_limit")
+      this.queuedItems++
+      this.queuedBytes += cost
       this.serial = this.serial
         .then(async () => {
           if (this.closing || generation !== this.generation) return
@@ -403,6 +421,8 @@ export class VoiceConnection {
         ...this.owner(),
         control.clientRequestId
       )
+      const request = this.requests.get(control.clientRequestId)
+      if (request) request.registered = true
       if (this.closing || generation !== this.generation) return
       if (admitted.replayed) {
         this.send({
@@ -607,6 +627,52 @@ export class VoiceConnection {
       )
     })
   }
+  private async confirmSettlement(
+    result: NonNullable<VoiceConnection["settlementReceipt"]>
+  ) {
+    const g = this.options.grant
+    await this.options.store.voice.requestEnd(
+      g.accountId,
+      g.conversationId,
+      g.sessionId
+    )
+    try {
+      await this.options.store.voice.settle(...this.owner(), result)
+    } catch (error) {
+      // Recovery may already have committed an immutable expiry result.
+      if (!(error instanceof ConversationConflict)) throw error
+      const state = await this.options.store.voice.get(
+        g.accountId,
+        g.conversationId,
+        g.sessionId
+      )
+      if (!["ended", "failed", "interrupted"].includes(state.status))
+        throw error
+      await this.options.store.voice.settle(...this.owner(), {
+        status: state.status as "ended" | "failed" | "interrupted",
+        failureCode: state.failureCode ?? undefined,
+      })
+    }
+  }
+  private releaseSettlement() {
+    this.settlementReceipt = undefined
+    // Existing callers retain their original failure; later Stop/close sees proof.
+    this.finishing = Promise.resolve()
+    this.options.released()
+    this.options.diagnostics?.count("voice.end", "success")
+  }
+  /** Retry only durable confirmation after every owned resource joined successfully. */
+  recoverSettlement(): Promise<void> {
+    if (this.settlementRecovery) return this.settlementRecovery
+    const receipt = this.settlementReceipt
+    if (!receipt) return Promise.resolve()
+    this.settlementRecovery = this.confirmSettlement(receipt)
+      .then(() => this.releaseSettlement())
+      .finally(() => {
+        this.settlementRecovery = undefined
+      })
+    return this.settlementRecovery
+  }
   finish(
     status: "ended" | "failed" | "interrupted" = "ended",
     failureCode?: GenerationFailure
@@ -641,32 +707,23 @@ export class VoiceConnection {
           this.joinActivity(this.current),
           joined(this.transportClosed),
         ])
-        if (results.some((result) => result.status === "rejected"))
-          throw new VoiceProviderError("provider_error")
-        try {
-          await this.options.store.voice.settle(...this.owner(), {
-            status,
-            failureCode,
-          })
-        } catch (error) {
-          // Expiry recovery can terminalize the same owner while resources join.
-          // Confirm that immutable terminal result using the original owner token.
-          if (!(error instanceof ConversationConflict)) throw error
-          const g = this.options.grant
-          const state = await this.options.store.voice.get(
-            g.accountId,
-            g.conversationId,
-            g.sessionId
+        // Ending persistence may fail independently of otherwise joined resources.
+        if (
+          results.some(
+            (result, index) => index !== 1 && result.status === "rejected"
           )
-          if (!["ended", "failed", "interrupted"].includes(state.status))
-            throw error
-          await this.options.store.voice.settle(...this.owner(), {
-            status: state.status as "ended" | "failed" | "interrupted",
-            failureCode: state.failureCode ?? undefined,
-          })
+        )
+          throw new VoiceProviderError("provider_error")
+        const receipt = { status, failureCode }
+        try {
+          if (results[1]!.status === "rejected") throw results[1]!.reason
+          await this.confirmSettlement(receipt)
+        } catch (error) {
+          // Only persistence remains: retrying this receipt cannot reopen owned I/O.
+          this.settlementReceipt = receipt
+          throw error
         }
-        this.options.released()
-        this.options.diagnostics?.count("voice.end", "success")
+        this.releaseSettlement()
       } finally {
         clearTimeout(terminate)
         this.uncount()
