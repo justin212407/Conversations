@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 depends: [gemini-voice-persistence, gemini-voice-provider]
 specs:
   - specs/api/conversations.md
@@ -7,6 +7,7 @@ specs:
   - specs/behaviors/gemini-voice.md
   - specs/behaviors/observability.md
 issues: [40]
+pr: 49
 ---
 
 # Plan: Integrate the authenticated Gemini voice relay
@@ -32,7 +33,7 @@ Admission/status/end, purpose/Origin/JWT-bound audio ownership, activity pipelin
 - [x] Real API/OpenAPI/one-use audio grants enforce account, conversation, Origin, purpose, JWT, expiry and exclusive ownership.
 - [x] Actual activity pipeline and durable events preserve order/identity/context across repeats, barge-in and late work.
 - [x] Ending, disconnect, restart/dependency loss, overflow and shutdown settle bounded owned resources and leave honest terminal history.
-- [ ] Safe voice diagnostics and appropriate service integration/type/build/lint/security checks pass with independent review before workspace integration.
+- [x] Safe voice diagnostics and appropriate service integration/type/build/lint/security checks pass with independent review before workspace integration.
 
 ## Risks / unknowns
 
@@ -40,10 +41,16 @@ Browser and server cancellation can race every async stage; stale callbacks and 
 
 ## Notes
 
-Implementation evidence: host API44/44 and Linux actual relay32/32 passed with signed synthetic Clerk JWTs, isolated PostgreSQL/Redis and activity-scoped fake providers. All seven service builds/typechecks and strict API/runtime lint passed. The expanded full service run exposed a pre-existing realtime TTL assertion; a separate predecessor provider test observed server-close timing after client result. Both failures are recorded for independent review rather than represented as a passing full suite. Dependency audit also reports new registry advisories (including ws and cross-spawn) that must be resolved before merge. No real microphone, Google inference or hosted CI result is claimed.
+Functional source `495d23f481625722f8f0c60b0b8cafcbc0319acd` passes all 292 service tests, including 59 API tests, seven service builds/typechecks/lint, two legacy compatibility checks and regression-gate lint. The rebuilt nonroot Node 22 Linux image `b54f30a86105` passes 127 actual API/provider tests against isolated PostgreSQL/Redis with a read-only filesystem and no provider key. PR #49 embeds two screenshots and a decoded 25.56-second recording of the actual 47-test focused relay run; temporary local media was removed after verified upload and body readback. These are synthetic signed-session/backend proofs, not product microphone or live Google acceptance.
+
+Independent Spec review cleared all findings. Standards found no hard violation and one nonblocking possible extraction of duplicated original-owner settlement confirmation. Separate actual local Command Code free Glyph reviews cleared admission/recovery, activity ownership and tests/dependencies. Review-discovered failed-persistence capacity retention and skipped-request interruption defects have deterministic regressions. Database-only settlement retries require confirmed resource joins; failed provider joins remain visibly owned. Replayed audio/provider work is never a recovery mechanism.
+
+The realtime TTL assertion now compares Redis's absolute expiry with the host request/JWT deadline after measured VM clock skew; the provider fixture separately awaits peer close after client-local joining. Minimal ws 8.23.1/cross-spawn 7.1.2 patches clear current high/critical advisories without unrelated lock upgrades. The fresh audit reports high 0 / critical 0, with low 5 / moderate 33 retained under the existing gate. Hosted CI remains unexecuted because of GitHub account billing; the owner's explicit waiver uses reviewed local checks and does not claim hosted success. No additional Google inference, billing activation or paid fallback occurred.
 
 Absorbs the contract stage's authenticated transport, activity authority, diagnostics and cleanup requirements. Actual production deployment/security remains #26; #44/#45 remain blocked.
 
 ## Follow-ups
 
-Browser media/UI and final actual microphone/PostgreSQL acceptance remain downstream planned stages.
+- Deferred to plan: [gemini-voice-workspace](gemini-voice-workspace.md) implements continuous browser capture/VAD, playback and workspace controls after this relay merges.
+- Deferred to plan: [gemini-voice-acceptance](gemini-voice-acceptance.md) verifies the actual free-project application microphone, durable history/reload/context and failure lifecycle after workspace integration.
+- Tracked as: #40 remains open for complete voice acceptance; draft PRs #44/#45 stay blocked until that issue is verified, closed and merged. Deployment remains #26.
