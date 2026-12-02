@@ -41,6 +41,24 @@ async function denied(url, customOrigin = origin) {
   })
 }
 
+async function malformedHandshake(issued) {
+  const { createConnection } = await import("node:net")
+  const url = new URL(issued.url),
+    socket = createConnection({ host: "127.0.0.1", port: Number(url.port) })
+  socket.on("error", () => {})
+  const closed = new Promise((resolve) => socket.once("close", resolve))
+  socket.on("data", () => {})
+  socket.write(
+    "GET " +
+      url.pathname +
+      url.search +
+      " HTTP/1.1\r\nHost: localhost\r\nOrigin: " +
+      origin +
+      "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: invalid-key\r\n\r\n"
+  )
+  await closed
+}
+
 test("voice REST admission is owned, strict, idempotent, excludes text and advertises only real routes", async (t) => {
   const f = await fixture(t),
     c = (await f.create()).id,
@@ -706,7 +724,6 @@ test("history-purpose tickets and expired or stopped voice grants cannot authori
 })
 
 test("a valid grant with malformed WebSocket handshake observes raw TCP close before releasing its claimed admission", async (t) => {
-  const { createConnection } = await import("node:net")
   const f = await fixture(t),
     { c, s } = await admitted(f),
     issued = (await f.ticket(c, s)).json()
@@ -723,21 +740,86 @@ test("a valid grant with malformed WebSocket handshake observes raw TCP close be
     settled = true
     return settle(...args)
   }
-  const url = new URL(issued.url),
-    socket = createConnection({ host: "127.0.0.1", port: Number(url.port) })
-  socket.on("error", () => {})
-  const closed = new Promise((resolve) => socket.once("close", resolve))
-  socket.on("data", () => {})
-  socket.write(
-    "GET " +
-      url.pathname +
-      url.search +
-      " HTTP/1.1\r\nHost: localhost\r\nOrigin: " +
-      origin +
-      "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: invalid-key\r\n\r\n"
-  )
-  await closed
+  await malformedHandshake(issued)
   await until(() => settled)
   assert.equal((await session(f, c, s)).status, "interrupted")
   assert.equal(f.provider.responses.length, 0)
+})
+
+test("closed rejected upgrades retain capacity through PG failures then recover only after owned settlement", async (t) => {
+  const f = await fixture(t),
+    failed = new Set(),
+    scopes = [],
+    requestEnd = f.store.voice.requestEnd.bind(f.store.voice),
+    settle = f.store.voice.settle.bind(f.store.voice)
+  let blocked = true
+  f.store.voice.requestEnd = async (...args) => {
+    if (blocked && scopes.some((s, i) => s.s === args[2] && i % 2 === 0)) {
+      failed.add(args[2])
+      throw new Error("Synthetic unavailable persistence")
+    }
+    return requestEnd(...args)
+  }
+  f.store.voice.settle = async (...args) => {
+    if (blocked && scopes.some((s, i) => s.s === args[2] && i % 2 === 1)) {
+      failed.add(args[2])
+      throw new Error("Synthetic unavailable persistence")
+    }
+    return settle(...args)
+  }
+  try {
+    for (let i = 0; i < 20; i++) {
+      const scope = await admitted(f)
+      scopes.push(scope)
+      await malformedHandshake((await f.ticket(scope.c, scope.s)).json())
+    }
+    await until(() => failed.size === 20)
+    const next = await admitted(f),
+      issued = (await f.ticket(next.c, next.s)).json()
+    assert.equal(await denied(issued.url), 503)
+    assert.equal(f.provider.responses.length, 0)
+    assert.equal(f.provider.transcriptions.length, 0)
+    // Recovery may terminalize a failed receipt before its retry. Its old token
+    // must confirm that immutable expiry result rather than overwrite it.
+    await f.pool.query(
+      "UPDATE voice_sessions SET created_at=clock_timestamp()-interval '10 minutes',join_expires_at=clock_timestamp()-interval '9 minutes',expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+      [scopes[0].s]
+    )
+    blocked = false
+    await until(async () => {
+      for (const scope of scopes)
+        if (!terminal(await session(f, scope.c, scope.s))) return false
+      return true
+    })
+    // A new actual upgrade proves process capacity recovered, not just the DB
+    // fence. The expired receipt must also be gone for shutdown to succeed.
+    const x = await f.open(next.c, next.s)
+    assert.equal(x.ws.readyState, WebSocket.OPEN)
+    await f.request("POST", f.path(next.c, next.s) + "/end", {})
+    assert.equal(
+      (await session(f, scopes[0].c, scopes[0].s)).failureCode,
+      "expired"
+    )
+    await f.app.close()
+  } finally {
+    blocked = false
+  }
+})
+
+test("persistent rejected-upgrade settlement failure stays visible at shutdown", async (t) => {
+  const f = await fixture(t, { allowCloseFailure: true }),
+    { c, s } = await admitted(f)
+  let attempts = 0
+  f.store.voice.settle = async () => {
+    attempts++
+    throw new Error("Synthetic unavailable persistence")
+  }
+  await malformedHandshake((await f.ticket(c, s)).json())
+  await until(() => attempts >= 2)
+  assert.equal((await session(f, c, s)).status, "ending")
+  await assert.rejects(f.voice.close(), {
+    message: "Voice temporarily unavailable",
+  })
+  assert.equal(f.provider.responses.length, 0)
+  assert.equal(f.provider.transcriptions.length, 0)
 })

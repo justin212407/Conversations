@@ -2,7 +2,10 @@ import WebSocket, { WebSocketServer } from "ws"
 import type { Server, IncomingMessage } from "node:http"
 import type { Duplex } from "node:stream"
 import type { Redis } from "ioredis"
-import type { ConversationStore } from "@conversations/database"
+import {
+  ConversationConflict,
+  type ConversationStore,
+} from "@conversations/database"
 import type { Diagnostics, VoiceConfig } from "@conversations/service-runtime"
 import { VOICE_LIMITS, type VoiceSession } from "@conversations/shared"
 import type { VoiceProvider } from "@conversations/voice-provider"
@@ -18,6 +21,7 @@ export class VoiceUnavailable extends Error {
 interface PendingUpgrade {
   socket: Duplex
   work: Promise<void>
+  settle?: () => Promise<void>
 }
 
 /** One API process owns its pending upgrades and all audio connections. */
@@ -151,18 +155,36 @@ export function createVoiceRelay(options: {
           await joined(rawClosed)
         }
         if (grant && token && !handedOff) {
-          await store.voice.requestEnd(
-            grant.accountId,
-            grant.conversationId,
-            grant.sessionId
-          )
-          await store.voice.settle(
+          const owner = [
             grant.accountId,
             grant.conversationId,
             grant.sessionId,
-            token,
-            { status: "interrupted", failureCode: "interrupted" }
-          )
+          ] as const
+          const executionToken = token
+          // Only a joined, never-handed-off claim is eligible for persistence
+          // retries. Unjoined sockets are never released by a map/clock check.
+          job.settle = async () => {
+            const state = await store.voice.requestEnd(...owner)
+            try {
+              await store.voice.settle(...owner, executionToken, {
+                status: "interrupted",
+                failureCode: "interrupted",
+              })
+            } catch (error) {
+              if (
+                !(error instanceof ConversationConflict) ||
+                !["ended", "failed", "interrupted"].includes(state.status)
+              )
+                throw error
+              // The expiry sweep may already have committed an immutable result.
+              // Confirm it with this claim's original token before releasing it.
+              await store.voice.settle(...owner, executionToken, {
+                status: state.status as "ended" | "failed" | "interrupted",
+                failureCode: state.failureCode ?? undefined,
+              })
+            }
+          }
+          await job.settle()
         }
       }
     })().then(
@@ -179,7 +201,20 @@ export function createVoiceRelay(options: {
     if (stopping || sweepWork) return
     sweepWork = store.voice
       .recoverExpired(20)
-      .then(() => {})
+      .then(async () => {
+        // At most twenty pending receipts exist. Retry only owned database
+        // settlement, once per sweep; no audio/provider operation is replayed.
+        for (const job of [...pending]) {
+          if (!job.settle) continue
+          await job.work
+          try {
+            await job.settle()
+            pending.delete(job)
+          } catch {
+            diagnostics?.count("voice.end", "failed", "dependency_unavailable")
+          }
+        }
+      })
       .catch(() => {
         diagnostics?.count(
           "runtime.recover",
