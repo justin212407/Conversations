@@ -27,8 +27,8 @@ The agreed voice screen flow, verified PCM processing, natural interruption, bou
 
 ## Validation
 
-- [ ] Explicit permission/admission flow, byte/rate/VAD/frame handling and bounded intent/connection ownership pass focused tests (deferred from [gemini-voice-relay](gemini-voice-relay.md)).
-- [ ] Playback, exact final-frame acknowledgement, immediate interruption and all late permission/account/navigation/Stop cleanup paths pass.
+- [x] Explicit permission/admission flow, byte/rate/VAD/frame handling and bounded intent/connection ownership pass focused tests (deferred from [gemini-voice-relay](gemini-voice-relay.md)).
+- [x] Playback, exact final-frame acknowledgement, immediate interruption and all late permission/account/navigation/Stop cleanup paths pass.
 - [ ] Existing text/renderer/service-backed browser behavior remains valid, with zero text-mode microphone access.
 - [ ] Appropriate frontend/type/lint/build/browser checks and independent review pass; workspace stage merges before final voice acceptance.
 
@@ -39,6 +39,12 @@ Actual device rates, silence/noise and permission timing vary. MediaRecorder blo
 ## Notes
 
 Absorbs the contract stage's continuous media/UI, epoch and playback cleanup requirements without forcing push-to-talk or exposing provider credentials.
+
+Ready-source host checks pass: 36 web unit tests; six integration tests covering the existing signed service controller, three actual browser audio cases and two rendered real-service voice flows; frontend typecheck, strict lint and production Next build with the workflow's synthetic public configuration. All seven services also build. Actual browser audio tests exercise synthetic 48 kHz input through the production verified 16 kHz Worklet/VAD, declared 24 kHz playback, exact drain timing, interruption, overflow, unsupported processing rate and track/context cleanup. Rendered tests use the shared session/store, real RSA verification/API/native WebSockets/PostgreSQL/outbox/realtime and fake providers; repeated equal turns, completed context, editable draft/text afterward, denial, reload, active selection/account cleanup and token-callback refresh pass.
+
+Self-review corrected late admission/status/Stop races: callbacks retain their original run/session and exact intent UUID, terminal state dominates stale responses, and an older admission cannot clear a newer explicit session's intent or media. Local joins have a bounded failure path that blocks another microphone until cleanup is confirmed. Generated Next environment-reference drift was restored; no dependency, account, environment-secret, backend production or legacy data changes are included.
+
+The unchanged full workspace browser gate fails on macOS at its intentional Linux `/proc` fixture-platform prerequisite, with cleanup confirmed. The parent will run that gate in an isolated Linux operator and perform independent reviews, media capture and closeout before merge. The remaining validation boxes stay unchecked until those gates complete. These synthetic checks do not establish owner Clerk sign-in, physical microphone/hearing or real Google application acceptance; that evidence remains in the dependent acceptance plan. No billing activation, paid fallback or provider inference occurred.
 
 ## Follow-ups
 

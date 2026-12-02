@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { randomUUID } from "node:crypto"
 import {
   createWorkspaceApi,
   WorkspaceError,
@@ -64,6 +65,84 @@ test("browser API sends only verified bearer commands and keeps dependency detai
       error.uncertain &&
       !error.message.includes("PRIVATE")
   )
+})
+
+test("voice REST owns exact admission/status/ticket/Stop shapes and rejects unsafe audio grant URLs", async () => {
+  const id = randomUUID(),
+    sid = randomUUID(),
+    requestId = randomUUID()
+  const session = {
+    sessionId: sid,
+    operationId: sid,
+    conversationId: id,
+    status: "starting",
+    joinExpiresAt: new Date(Date.now() + 30000).toISOString(),
+    expiresAt: new Date(Date.now() + 300000).toISOString(),
+    failureCode: null,
+  }
+  const ticket = "x".repeat(43)
+  const requests: {
+    url: string
+    method?: string
+    body?: string | null
+    authorization: string | null
+  }[] = []
+  let audioUrl = "wss://api.fixture/v1/voice/audio?ticket=" + ticket
+  const api = createWorkspaceApi({
+    url: "https://api.fixture",
+    getToken: async () => "fixture-session",
+    fetch: async (input, options) => {
+      const url = String(input)
+      requests.push({
+        url,
+        method: options?.method,
+        body: typeof options?.body === "string" ? options.body : null,
+        authorization: new Headers(options?.headers).get("authorization"),
+      })
+      return new Response(
+        JSON.stringify(
+          url.endsWith("audio-ticket")
+            ? { ticket, url: audioUrl, expiresAt: session.joinExpiresAt }
+            : session
+        ),
+        { status: 200 }
+      )
+    },
+  })
+  await api.voice.start(id, requestId)
+  await api.voice.status(id, sid)
+  await api.voice.ticket(id, sid)
+  await api.voice.end(id, sid)
+  assert.deepEqual(
+    requests.map((r) => [r.method, r.body]),
+    [
+      ["POST", JSON.stringify({ clientRequestId: requestId })],
+      ["GET", null],
+      ["POST", "{}"],
+      ["POST", "{}"],
+    ]
+  )
+  assert.ok(
+    requests.every(
+      (r) =>
+        r.authorization === "Bearer fixture-session" &&
+        !r.url.includes("fixture-session")
+    )
+  )
+  for (const url of [
+    "ws://api.fixture/v1/voice/audio?ticket=" + ticket,
+    "wss://@api.fixture/v1/voice/audio?ticket=" + ticket,
+    "wss://api.fixture/v1/voice/audio?ticket=" + ticket + "#",
+    "wss://api.fixture/v1/voice/audio?ticket=" + ticket + "&key=private",
+    " wss://api.fixture/v1/voice/audio?ticket=" + ticket,
+    "wss://api.fixture/other?ticket=" + ticket,
+  ]) {
+    audioUrl = url
+    await assert.rejects(
+      api.voice.ticket(id, sid),
+      (error) => error instanceof WorkspaceError && error.status === 503
+    )
+  }
 })
 test("session token callback stays stable while Clerk refreshes, and signed-out identity never supplies a token", async () => {
   const source = sessionTokenSource("fixture-user"),

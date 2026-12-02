@@ -74,6 +74,20 @@ function setup(overrides: Partial<WorkspaceApi> = {}, storage = memory()) {
     retried: Array<{ id: string; operationId: string; requestId: string }> = [],
     navigated: string[] = []
   const api: WorkspaceApi = {
+    voice: {
+      start: async () => {
+        throw new WorkspaceError(503)
+      },
+      status: async () => {
+        throw new WorkspaceError(503)
+      },
+      end: async () => {
+        throw new WorkspaceError(503)
+      },
+      ticket: async () => {
+        throw new WorkspaceError(503)
+      },
+    },
     account: async () => ({ id: accountId, createdAt: now, updatedAt: now }),
     list: async () => ({ items: [first, second], nextCursor: null }),
     create: async () => conversation(),
@@ -287,12 +301,10 @@ test("unavailable access clears older history and fences a pending older page", 
   const page = deferred<{ items: MessageData[]; nextCursor: string | null }>()
   f.api.older = () => page.promise
   const loading = f.store.older()
-  f.connections
-    .at(-1)!
-    .options.onChange({
-      phase: "unavailable",
-      state: initialConversationState(f.first.id),
-    })
+  f.connections.at(-1)!.options.onChange({
+    phase: "unavailable",
+    state: initialConversationState(f.first.id),
+  })
   assert.deepEqual(displayedMessages(f.store.snapshot()), [])
   assert.equal(f.store.snapshot().olderLoading, false)
   page.resolve({ items: [message], nextCursor: null })

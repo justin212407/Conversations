@@ -181,6 +181,20 @@ function generate(
   return operation
 }
 const api: WorkspaceApi = {
+  voice: {
+    start: async () => {
+      throw new WorkspaceError(503)
+    },
+    status: async () => {
+      throw new WorkspaceError(503)
+    },
+    end: async () => {
+      throw new WorkspaceError(503)
+    },
+    ticket: async () => {
+      throw new WorkspaceError(503)
+    },
+  },
   account: async () => ({
     id: "20000000-0000-4000-8000-000000000001",
     createdAt: timestamp,
