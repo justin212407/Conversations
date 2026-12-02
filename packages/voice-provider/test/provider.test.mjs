@@ -260,6 +260,9 @@ test("Live exact explicit history/manual audio setup, bounded pre-ready queue an
   live.endInput()
   await live.ready
   assert.deepEqual(await live.result, { transcript: "Ready.", finalFrame: 2 })
+  // The client has joined its close; the peer's close event is observed on a
+  // separate event-loop turn and is not synchronized with result resolution.
+  await waitFor(() => sockets.size === 0)
   assert.equal(sockets.size, 0)
   assert.equal(requests.length, 1)
   assert.equal(requests[0].headers["x-goog-api-key"], key)
