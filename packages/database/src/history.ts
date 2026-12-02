@@ -4,7 +4,12 @@ import { getTableColumns } from "drizzle-orm"
 import type { Database, Transaction } from "./access.js"
 import { withOwnedConversation } from "./access.js"
 import { InvalidInput, isUuid } from "./errors.js"
-import { conversations, messages, operations } from "./schema.js"
+import {
+  conversations,
+  messages,
+  operations,
+  voiceActivities,
+} from "./schema.js"
 import { admission } from "./commands.js"
 
 const encode = (value: Record<string, unknown>) =>
@@ -157,7 +162,9 @@ export class ConversationHistory {
       .select({
         ...getTableColumns(messages),
         operationId: operations.id,
-        failureCode: operations.failureCode,
+        failureCode: sql<
+          typeof operations.$inferSelect.failureCode
+        >`CASE WHEN ${messages.state} in ('failed', 'interrupted') THEN coalesce(${operations.failureCode}, ${voiceActivities.failureCode}) ELSE ${operations.failureCode} END`,
       })
       .from(messages)
       .leftJoin(
@@ -165,6 +172,13 @@ export class ConversationHistory {
         and(
           eq(operations.conversationId, messages.conversationId),
           eq(operations.assistantMessageId, messages.id)
+        )
+      )
+      .leftJoin(
+        voiceActivities,
+        and(
+          eq(voiceActivities.conversationId, messages.conversationId),
+          sql`${messages.id} in (${voiceActivities.userMessageId}, ${voiceActivities.assistantMessageId})`
         )
       )
       .where(

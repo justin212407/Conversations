@@ -165,6 +165,12 @@ export const operations = pgTable(
       .defaultNow(),
   },
   (table) => [
+    uniqueIndex("operations_identity_scope_idx").on(
+      table.id,
+      table.conversationId,
+      table.accountId,
+      table.kind
+    ),
     uniqueIndex("operations_assistant_message_idx")
       .on(table.assistantMessageId)
       .where(sql`${table.assistantMessageId} IS NOT NULL`),
@@ -258,5 +264,128 @@ export const finalizedDeliveries = pgTable(
       columns: [table.messageId, table.conversationId],
       foreignColumns: [messages.id, messages.conversationId],
     }),
+  ]
+)
+
+export const voiceSessionState = pgEnum("voice_session_state", [
+  "starting",
+  "active",
+  "ending",
+  "ended",
+  "failed",
+  "interrupted",
+])
+export const voiceActivityState = pgEnum("voice_activity_state", [
+  "receiving",
+  "processing",
+  "completed",
+  "failed",
+  "interrupted",
+])
+export const voiceSessions = pgTable(
+  "voice_sessions",
+  {
+    id: uuid("id").primaryKey(),
+    kind: operationKind("operation_kind").notNull().default("voice"),
+    accountId: uuid("account_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    status: voiceSessionState("status").notNull().default("starting"),
+    ownerToken: uuid("owner_token"),
+    nextActivityOrdinal: integer("next_activity_ordinal").notNull().default(0),
+    joinExpiresAt: timestamp("join_expires_at", {
+      withTimezone: true,
+    }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    failureCode: generationFailure("failure_code"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("voice_sessions_id_conversation_idx").on(
+      table.id,
+      table.conversationId
+    ),
+    foreignKey({
+      columns: [table.id, table.conversationId, table.accountId, table.kind],
+      foreignColumns: [
+        operations.id,
+        operations.conversationId,
+        operations.accountId,
+        operations.kind,
+      ],
+    }),
+    check("voice_sessions_kind", sql`${table.kind} = 'voice'`),
+    check(
+      "voice_sessions_ordinal_nonnegative",
+      sql`${table.nextActivityOrdinal} >= 0`
+    ),
+    check(
+      "voice_sessions_deadlines",
+      sql`${table.joinExpiresAt} > ${table.createdAt} AND ${table.expiresAt} > ${table.joinExpiresAt}`
+    ),
+    check(
+      "voice_sessions_active_owner",
+      sql`${table.status} <> 'active' OR ${table.ownerToken} IS NOT NULL`
+    ),
+    index("voice_sessions_expiry_idx").on(table.expiresAt),
+  ]
+)
+export const voiceActivities = pgTable(
+  "voice_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id").notNull(),
+    conversationId: uuid("conversation_id").notNull(),
+    clientRequestId: uuid("client_request_id").notNull(),
+    receiptId: uuid("receipt_id").notNull().defaultRandom(),
+    ordinal: integer("ordinal").notNull(),
+    userMessageId: uuid("user_message_id").notNull(),
+    assistantMessageId: uuid("assistant_message_id").notNull(),
+    contextCutoff: integer("context_cutoff").notNull(),
+    status: voiceActivityState("status").notNull().default("receiving"),
+    finalFrame: integer("final_frame"),
+    responseHash: text("response_hash"),
+    userHash: text("user_hash"),
+    acknowledgedFrame: integer("acknowledged_frame"),
+    failureCode: generationFailure("failure_code"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.sessionId, table.conversationId],
+      foreignColumns: [voiceSessions.id, voiceSessions.conversationId],
+    }),
+    foreignKey({
+      columns: [table.userMessageId, table.conversationId],
+      foreignColumns: [messages.id, messages.conversationId],
+    }),
+    foreignKey({
+      columns: [table.assistantMessageId, table.conversationId],
+      foreignColumns: [messages.id, messages.conversationId],
+    }),
+    uniqueIndex("voice_activities_session_request_idx").on(
+      table.sessionId,
+      table.clientRequestId
+    ),
+    uniqueIndex("voice_activities_session_ordinal_idx").on(
+      table.sessionId,
+      table.ordinal
+    ),
+    uniqueIndex("voice_activities_user_message_idx").on(table.userMessageId),
+    uniqueIndex("voice_activities_assistant_message_idx").on(
+      table.assistantMessageId
+    ),
+    uniqueIndex("voice_activities_receipt_idx").on(table.receiptId),
+    uniqueIndex("voice_activities_one_unfinished_idx")
+      .on(table.sessionId)
+      .where(sql`${table.status} in ('receiving', 'processing')`),
+    check(
+      "voice_activities_identity",
+      sql`${table.ordinal} > 0 AND ${table.contextCutoff} >= 0 AND ${table.userMessageId} <> ${table.assistantMessageId}`
+    ),
+    check(
+      "voice_activities_final_frame",
+      sql`(${table.finalFrame} IS NULL AND ${table.responseHash} IS NULL AND ${table.acknowledgedFrame} IS NULL) OR (${table.finalFrame} IS NOT NULL AND ${table.finalFrame} > 0 AND ${table.responseHash} IS NOT NULL AND (${table.acknowledgedFrame} IS NULL OR ${table.acknowledgedFrame} = ${table.finalFrame}))`
+    ),
   ]
 )

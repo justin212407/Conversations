@@ -16,3 +16,13 @@ export const utcTimestampSchema = z.union([
   z.iso.datetime(),
   z.iso.datetime({ precision: -1 }),
 ])
+
+export const generationFailureSchema = z.enum([
+  "provider_unavailable",
+  "provider_error",
+  "timeout",
+  "context_limit",
+  "output_limit",
+  "interrupted",
+  "expired",
+])

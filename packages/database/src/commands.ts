@@ -54,7 +54,7 @@ function requestId(value: string) {
   if (!isUuid(value)) throw new InvalidInput()
   return value.toLowerCase()
 }
-function uniqueRequestConflict(error: unknown) {
+export function uniqueRequestConflict(error: unknown) {
   let current: unknown = error
   for (
     let depth = 0;
@@ -76,6 +76,7 @@ export function admission(operation: Operation) {
   return {
     operationId: operation.id,
     conversationId: operation.conversationId,
+    kind: operation.kind,
     userMessageId: operation.inputMessageId,
     assistantMessageId: operation.assistantMessageId,
     status: operation.status,
@@ -842,8 +843,7 @@ export class ConversationCommands {
               inArray(operations.status, ["pending", "running"])
             )
           )
-        if (pending.some((operation) => operation.kind !== "voice"))
-          throw new ConversationConflict()
+        if (pending.length) throw new ConversationConflict()
         const [message] = await appendMessages(tx, conversationId, [
           {
             role: input.role,
