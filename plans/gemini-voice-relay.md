@@ -29,9 +29,9 @@ Admission/status/end, purpose/Origin/JWT-bound audio ownership, activity pipelin
 
 ## Validation
 
-- [ ] Real API/OpenAPI/one-use audio grants enforce account, conversation, Origin, purpose, JWT, expiry and exclusive ownership.
-- [ ] Actual activity pipeline and durable events preserve order/identity/context across repeats, barge-in and late work.
-- [ ] Ending, disconnect, restart/dependency loss, overflow and shutdown settle bounded owned resources and leave honest terminal history.
+- [x] Real API/OpenAPI/one-use audio grants enforce account, conversation, Origin, purpose, JWT, expiry and exclusive ownership.
+- [x] Actual activity pipeline and durable events preserve order/identity/context across repeats, barge-in and late work.
+- [x] Ending, disconnect, restart/dependency loss, overflow and shutdown settle bounded owned resources and leave honest terminal history.
 - [ ] Safe voice diagnostics and appropriate service integration/type/build/lint/security checks pass with independent review before workspace integration.
 
 ## Risks / unknowns
@@ -39,6 +39,8 @@ Admission/status/end, purpose/Origin/JWT-bound audio ownership, activity pipelin
 Browser and server cancellation can race every async stage; stale callbacks and mismatched acknowledgements must fail closed. Cross-process ending cannot assume local maps prove remote cleanup.
 
 ## Notes
+
+Implementation evidence: host API44/44 and Linux actual relay32/32 passed with signed synthetic Clerk JWTs, isolated PostgreSQL/Redis and activity-scoped fake providers. All seven service builds/typechecks and strict API/runtime lint passed. The expanded full service run exposed a pre-existing realtime TTL assertion; a separate predecessor provider test observed server-close timing after client result. Both failures are recorded for independent review rather than represented as a passing full suite. Dependency audit also reports new registry advisories (including ws and cross-spawn) that must be resolved before merge. No real microphone, Google inference or hosted CI result is claimed.
 
 Absorbs the contract stage's authenticated transport, activity authority, diagnostics and cleanup requirements. Actual production deployment/security remains #26; #44/#45 remain blocked.
 

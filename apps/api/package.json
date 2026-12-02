@@ -17,7 +17,9 @@
     "@conversations/service-runtime": "workspace:*",
     "@conversations/shared": "workspace:*",
     "@fastify/cors": "11.3.1",
-    "ioredis": "6.0.0"
+    "ioredis": "6.0.0",
+    "@conversations/voice-provider": "workspace:*",
+    "ws": "8.22.1"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
@@ -26,6 +28,7 @@
     "eslint": "9.39.5",
     "jose": "6.2.13",
     "tsx": "4.23.15",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@types/ws": "8.18.2"
   }
 }

@@ -38,6 +38,10 @@ const stages = [
   "socket.subscribe",
   "socket.close",
   "runtime.recover",
+  "voice.admit",
+  "voice.transcribe",
+  "voice.finalize",
+  "voice.end",
 ] as const
 export type DiagnosticStage = (typeof stages)[number]
 const failures = [
@@ -93,6 +97,11 @@ const routes = new Set([
   "/v1/conversations/:id/operations/:operationId/retry",
   "/v1/conversations/:id/snapshot",
   "/v1/realtime-tickets",
+  "/v1/conversations/:id/voice-sessions",
+  "/v1/conversations/:id/voice-sessions/:sessionId",
+  "/v1/conversations/:id/voice-sessions/:sessionId/audio-ticket",
+  "/v1/conversations/:id/voice-sessions/:sessionId/end",
+  "/v1/voice/audio",
   "/internal/realtime/redeem",
   "/internal/realtime/check",
   "/internal/realtime/release",

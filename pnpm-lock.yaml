@@ -60,16 +60,25 @@ importers:
       '@conversations/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@conversations/voice-provider':
+        specifier: workspace:*
+        version: link:../../packages/voice-provider
       '@fastify/cors':
         specifier: 11.3.1
         version: 11.3.1
       ioredis:
         specifier: 6.0.0
         version: 6.0.0
+      ws:
+        specifier: 8.22.1
+        version: 8.22.1
     devDependencies:
       '@types/node':
         specifier: ^22.18.0
         version: 22.20.5
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       '@workspace/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
