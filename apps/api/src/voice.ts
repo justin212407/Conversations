@@ -214,6 +214,13 @@ export function createVoiceRelay(options: {
             diagnostics?.count("voice.end", "failed", "dependency_unavailable")
           }
         }
+        for (const connection of [...connections.values()]) {
+          try {
+            await connection.recoverSettlement()
+          } catch {
+            diagnostics?.count("voice.end", "failed", "dependency_unavailable")
+          }
+        }
       })
       .catch(() => {
         diagnostics?.count(
@@ -286,9 +293,16 @@ export function createVoiceRelay(options: {
       return (closing ??= (async () => {
         const results = await Promise.allSettled([
           ...[...pending].map((job) => joined(job.work)),
-          ...[...connections.values()].map((connection) =>
-            connection.finish("interrupted", "interrupted")
-          ),
+          ...[...connections.values()].map(async (connection) => {
+            try {
+              await connection.finish("interrupted", "interrupted")
+            } catch {
+              // A failed durable confirmation may be the only remaining owner.
+              // This joins/retries that receipt only, never provider cleanup.
+              await connection.recoverSettlement()
+              await connection.finish("interrupted", "interrupted")
+            }
+          }),
           joined(sweepWork ?? Promise.resolve()),
         ])
         await new Promise<void>((resolve) => wss.close(() => resolve()))
