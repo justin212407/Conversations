@@ -1,10 +1,11 @@
 ---
-status: planned
+status: done
 depends: [gemini-contracts]
 specs:
   - specs/behaviors/gemini-voice.md
   - specs/architecture.md
 issues: [40]
+pr: 48
 ---
 
 # Plan: Implement bounded private Gemini voice transports
@@ -27,10 +28,10 @@ Request-scoped ASR authority, fixed-origin explicit-history Live audio, provider
 
 ## Validation
 
-- [ ] Correct bounded request WAV/ASR parsing, STOP/schema/size/privacy failure handling and fixed origins are verified.
-- [ ] Exact seeded/empty history setup, manual audio, mixed output fields, finality/interruption and epoch callbacks are tested.
-- [ ] Setup/error/abort/timeout/late completion close owned HTTP/socket resources without hidden retries or raw-error leakage.
-- [ ] Appropriate adapter/dependency/type/build/lint checks and independent review pass; stage merges before relay integration.
+- [x] Correct bounded request WAV/ASR parsing, STOP/schema/size/privacy failure handling and fixed origins are verified.
+- [x] Exact seeded/empty history setup, manual audio, mixed output fields, finality/interruption and epoch callbacks are tested.
+- [x] Setup/error/abort/timeout/late completion close owned HTTP/socket resources without hidden retries or raw-error leakage.
+- [x] Appropriate adapter/dependency/type/build/lint checks and independent review pass; stage merges before relay integration.
 
 ## Risks / unknowns
 
@@ -38,7 +39,7 @@ Transport success does not establish durable message ownership or human hearing.
 
 ## Notes
 
-Absorbs the contract stage's ASR, history serialization and provider cancellation proof. Existing text worker SDK behavior stays unchanged.
+Absorbs the contract stage's ASR, history serialization and provider cancellation proof. Existing text worker SDK behavior stays unchanged. Implementation uses the server-only `@conversations/voice-provider` package, a minimal `BoundedLookup` export of the existing joined native resolver, and an explicit services-image COPY. Input setup queues also cap pending frame count (4,096) and encoded/envelope overhead; output is split into 4,800-byte application frames. Source-level ASR, Live and transport ownership tests run without Google inference or account access. Independent specification and standards reviews found zero defects at functional head `5aa8c07e`. Actual local Command Code free Glyph approved production source after withdrawing an unsupported cancellation finding, and separately approved tests/fixtures/packaging/docs with zero tools. Provider tests pass 68/68 on macOS Node 22 and the exact rebuilt Linux image without network or bind mounts; runtime tests pass 104/104. After incorporating merged persistence PR #47, all seven service builds and all 244 service tests pass together with unchanged adapter source. Scoped types, zero-warning lint, formatting, frozen installation and the high/critical dependency audit pass. PR #48 embeds two screenshots and a 7.16-second recording of the actual 68-test run; temporary local media was deleted after attachment readback. One earlier capture failed without saved stdout and was not counted as passing; subsequent diagnostic and recorded runs passed and capture failures now preserve their output. No additional Google inference, account or environment change occurred. Hosted billing-lock failures use the owner's reviewed-local-check waiver; no hosted success is claimed. Final metadata is reviewed before merge. No application microphone/PostgreSQL/playback acceptance is inferred from local transport tests.
 
 ## Follow-ups
 
