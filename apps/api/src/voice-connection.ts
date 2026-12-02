@@ -75,6 +75,8 @@ interface ActivityOwner {
   tasks: Set<Promise<void>>
   inputTimer?: NodeJS.Timeout
   ackTimer?: NodeJS.Timeout
+  liveSpan?: ReturnType<Diagnostics["start"]>
+  liveFailure?: GenerationFailure
 }
 
 export class VoiceConnection {
@@ -218,15 +220,21 @@ export class VoiceConnection {
   private async joinActivity(activity: ActivityOwner | undefined) {
     if (!activity) return
     this.cancel(activity)
-    const results = await joined(
-      Promise.allSettled([
-        activity.response?.close(),
-        activity.provider.close(),
-        ...activity.tasks,
-      ])
-    )
-    if (results.some((result) => result.status === "rejected"))
-      throw new VoiceProviderError("provider_error")
+    try {
+      const results = await joined(
+        Promise.allSettled([
+          activity.response?.close(),
+          activity.provider.close(),
+          ...activity.tasks,
+        ])
+      )
+      if (results.some((result) => result.status === "rejected"))
+        throw new VoiceProviderError("provider_error")
+      activity.liveSpan?.finish("failed", activity.liveFailure ?? "interrupted")
+    } catch (error) {
+      activity.liveSpan?.finish("failed", voiceFailure(error))
+      throw error
+    }
   }
   private track(activity: ActivityOwner, work: Promise<void>) {
     const observed = work.catch((error: unknown) => {
@@ -427,49 +435,72 @@ export class VoiceConnection {
         () => this.scheduleFinish("failed", "timeout"),
         VOICE_LIMITS.activityMs
       )
-      activity.response = activity.provider.openResponse({
-        context: admitted.context,
-        signal: activity.controller.signal,
-        onOutput: (output) => this.output(activity, output),
+      activity.liveSpan = this.options.diagnostics?.start("provider.generate", {
+        conversationId: this.options.grant.conversationId,
+        operationId: this.options.grant.sessionId,
+        messageId: activity.activity.assistantMessageId,
       })
+      try {
+        activity.response = activity.provider.openResponse({
+          context: admitted.context,
+          signal: activity.controller.signal,
+          onOutput: (output) => this.output(activity, output),
+        })
+      } catch (error) {
+        activity.liveFailure = voiceFailure(error)
+        throw error
+      }
       this.track(
         activity,
-        activity.response.ready.then(() => {})
+        activity.response.ready.catch((error: unknown) => {
+          activity.liveFailure ??= voiceFailure(error)
+          throw error
+        })
       )
       this.track(
         activity,
-        activity.response.result.then(async (result) => {
-          if (!this.active(activity)) return
-          if (
-            !activity.inputEnded ||
-            result.finalFrame !== activity.outputSequence ||
-            !activity.outputBytes
-          )
-            throw new VoiceProviderError("provider_error")
-          activity.activity = await this.finalize(activity, () =>
-            this.options.store.voice.sealResponse(...this.identity(activity), {
-              content: result.transcript,
+        activity.response.result
+          .then(async (result) => {
+            if (!this.active(activity)) return
+            if (
+              !activity.inputEnded ||
+              result.finalFrame !== activity.outputSequence ||
+              !activity.outputBytes
+            )
+              throw new VoiceProviderError("provider_error")
+            // A trusted result includes finality and joined provider socket cleanup.
+            activity.liveSpan?.finish()
+            activity.activity = await this.finalize(activity, () =>
+              this.options.store.voice.sealResponse(
+                ...this.identity(activity),
+                {
+                  content: result.transcript,
+                  lastFrame: result.finalFrame,
+                  audioBytes: activity.outputBytes,
+                  generationComplete: true,
+                  turnComplete: true,
+                  interrupted: false,
+                }
+              )
+            )
+            if (!this.active(activity)) return
+            activity.sealed = true
+            this.send({
+              version: 1,
+              type: "response.end",
+              activityId: activity.activity.activityId,
               lastFrame: result.finalFrame,
-              audioBytes: activity.outputBytes,
-              generationComplete: true,
-              turnComplete: true,
-              interrupted: false,
             })
-          )
-          if (!this.active(activity)) return
-          activity.sealed = true
-          this.send({
-            version: 1,
-            type: "response.end",
-            activityId: activity.activity.activityId,
-            lastFrame: result.finalFrame,
+            activity.ackTimer = setTimeout(
+              () => this.scheduleFinish("interrupted", "timeout"),
+              VOICE_LIMITS.playbackAckMs
+            )
+            this.progress(activity)
           })
-          activity.ackTimer = setTimeout(
-            () => this.scheduleFinish("interrupted", "timeout"),
-            VOICE_LIMITS.playbackAckMs
-          )
-          this.progress(activity)
-        })
+          .catch((error: unknown) => {
+            activity.liveFailure ??= voiceFailure(error)
+            throw error
+          })
       )
       this.send({
         version: 1,
