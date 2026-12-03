@@ -84,6 +84,138 @@ test("unary ASR sends bounded correct WAV privately and accepts one terminal sch
   assert.deepEqual(wav.subarray(44), pcm)
 })
 
+test("ASR accepts opaque thoughtSignature metadata on one terminal text part and returns only its transcript", async (t) => {
+  const value = asr("Say ready."),
+    signature = "SYNTHETIC_OPAQUE_SIGNATURE_CANARY:not-base64"
+  value.candidates[0].content.parts[0].thoughtSignature = signature
+  const { provider, requests } = await fixture(t, {
+    http(_req, res) {
+      res.writeHead(200, { "content-type": "application/json" })
+      res.end(JSON.stringify(value))
+    },
+  })
+  const transcript = await provider.transcribe(
+    Buffer.alloc(2),
+    new AbortController().signal
+  )
+  assert.equal(transcript, "Say ready.")
+  assert.ok(!transcript.includes(signature))
+  assert.equal(requests.length, 1)
+})
+
+test("signed ASR text still rejects malformed metadata, hidden content and invalid terminal/schema responses without retries", async (t) => {
+  const cases = [
+    [
+      "null signature",
+      (_value, part) => {
+        part.thoughtSignature = null
+      },
+    ],
+    [
+      "numeric signature",
+      (_value, part) => {
+        part.thoughtSignature = 1
+      },
+    ],
+    [
+      "boolean signature",
+      (_value, part) => {
+        part.thoughtSignature = false
+      },
+    ],
+    [
+      "array signature",
+      (_value, part) => {
+        part.thoughtSignature = []
+      },
+    ],
+    [
+      "object signature",
+      (_value, part) => {
+        part.thoughtSignature = {}
+      },
+    ],
+    [
+      "unknown part field",
+      (_value, part) => {
+        part.extra = true
+      },
+    ],
+    [
+      "hidden thought",
+      (_value, part) => {
+        part.thought = true
+      },
+    ],
+    [
+      "tool content",
+      (_value, part) => {
+        part.functionCall = {}
+      },
+    ],
+    [
+      "inline content",
+      (_value, part) => {
+        part.inlineData = {}
+      },
+    ],
+    [
+      "multipart content",
+      (value) => {
+        value.candidates[0].content.parts.push({ text: "extra" })
+      },
+    ],
+    [
+      "blocked candidate",
+      (value) => {
+        value.candidates[0].safetyRatings = [{ blocked: true }]
+      },
+    ],
+    [
+      "nonterminal candidate",
+      (value) => {
+        value.candidates[0].finishReason = "MAX_TOKENS"
+      },
+    ],
+    [
+      "extra candidate",
+      (value) => {
+        value.candidates.push(asr().candidates[0])
+      },
+    ],
+    [
+      "extra transcript property",
+      (_value, part) => {
+        part.text = '{"transcript":"Say ready.","extra":true}'
+      },
+    ],
+    [
+      "oversized metadata response",
+      (_value, part) => {
+        part.thoughtSignature = "x".repeat(voiceProviderLimits.responseBytes)
+      },
+    ],
+  ]
+  for (const [name, mutate] of cases)
+    await t.test(name, async (t) => {
+      const value = asr(),
+        part = value.candidates[0].content.parts[0]
+      part.thoughtSignature = "SYNTHETIC_OPAQUE_SIGNATURE_CANARY"
+      mutate(value, part)
+      const { provider, requests } = await fixture(t, {
+        http(_req, res) {
+          res.writeHead(200, { "content-type": "application/json" })
+          res.end(JSON.stringify(value))
+        },
+      })
+      await assert.rejects(
+        provider.transcribe(Buffer.alloc(2), new AbortController().signal),
+        code("provider_error")
+      )
+      assert.equal(requests.length, 1)
+    })
+})
+
 test("ASR rejects malformed, blocked, truncated, empty and extra candidate/schema output without retries", async (t) => {
   const cases = [
     {},
