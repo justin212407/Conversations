@@ -1,6 +1,7 @@
 ---
-status: in-progress
+status: done
 depends: [gemini-voice-relay]
+pr: 50
 specs:
   - specs/screens/workspace.md
   - specs/behaviors/gemini-voice.md
@@ -29,8 +30,8 @@ The agreed voice screen flow, verified PCM processing, natural interruption, bou
 
 - [x] Explicit permission/admission flow, byte/rate/VAD/frame handling and bounded intent/connection ownership pass focused tests (deferred from [gemini-voice-relay](gemini-voice-relay.md)).
 - [x] Playback, exact final-frame acknowledgement, immediate interruption and all late permission/account/navigation/Stop cleanup paths pass.
-- [ ] Existing text/renderer/service-backed browser behavior remains valid, with zero text-mode microphone access.
-- [ ] Appropriate frontend/type/lint/build/browser checks and independent review pass; workspace stage merges before final voice acceptance.
+- [x] Existing text/renderer/service-backed browser behavior remains valid, with zero text-mode microphone access.
+- [x] Appropriate frontend/type/lint/build/browser checks and independent review pass; workspace stage merges before final voice acceptance.
 
 ## Risks / unknowns
 
@@ -46,8 +47,12 @@ Self-review corrected late admission/status/Stop races: callbacks retain their o
 
 Further review now explicitly rejects binary output before session readiness and accepts a playback frame only after its native source starts; a rejected start disconnects its source and cannot become a final-frame acknowledgement. Old-admission tests observe actual server settlement without ending the newer session. A controller pagehide listener is installed before asynchronous permission, and cancelled ownership cannot allocate a late AudioContext even if the signal itself was not aborted. Screen unmount stops voice while its session provider remains mounted; unrelated rerenders preserve listening and remount never requests microphone automatically. Unit, native-browser and rendered real-service regressions cover those paths.
 
-The unchanged full workspace browser gate fails on macOS at its intentional Linux `/proc` fixture-platform prerequisite, with cleanup confirmed. The parent passed the historical ownership-correction source in an isolated Linux operator and will rerun corrected-source verification, independent reviews, media capture and closeout before merge. The remaining validation boxes stay unchecked until those gates complete. These synthetic checks do not establish physical microphone/hearing or real Google application acceptance; that evidence remains in the dependent acceptance plan. No billing activation, paid fallback or provider inference occurred.
+Functional source `ab553bca60dc267ac2e2f6a44b1ee1f6166b4fba` also passes 44 units and eleven integrations in a task-scoped Linux operator, plus the unchanged full workspace browser gate: eight renderer/service flows, exact durable context/replay, failure/retry, real socket recovery, fresh ticket, account/session scope, diagnostic privacy and zero text-mode microphone requests, with cleanup confirmed. The macOS gate correctly refuses its Linux `/proc` prerequisite. BuildKit could not verify the registry certificate for its Dockerfile frontend, so the operator alone uses the legacy builder without disabling TLS verification or changing the product gate. A fresh npm download attempt failed; identical lock/manifests permitted a frozen offline installation from the pinned prior Linux dependency image before rebuilding the tracked source and all services. A private wrapper quoting error was corrected before application checks; failed receipts remain recorded.
+
+Independent final Spec and Standards reviews are clear. Actual separate local Command Code `stealth/glyph-cluster:free` reviews approve controller, media composition, unit tests and browser tests at the functional source. The initial controller timeout has no verdict and is not approval. Media rereview included previously omitted timestamp/controller context and confirmed that validation, pagehide cleanup and direct-action acquisition guards are already enforced by their owning modules. No redundant production changes were made for those unreachable premises.
+
+PR #50 embeds two inspected 1440x1000 UI screenshots and a 12.24-second screen recording of the real shared workspace/service flow with synthetic account/media/provider inputs. Remote assets were read back before all temporary local media was deleted. Separate owner Clerk personal authentication, API access and reload were verified on the unchanged merged baseline; physical microphone/hearing and real Google application acceptance remain unverified and belong to the dependent plan. The owner's existing hosted-CI billing-lock waiver applies; hosted execution is never represented as passing. The parent verifies final-head annotations and zero executed steps before normal exact-head merge. No billing activation, paid fallback, owner-history mutation or new Google inference occurred.
 
 ## Follow-ups
 
-Real microphone/playback and complete PostgreSQL reload/context/diagnostics/regression proof belongs to the planned acceptance stage.
+- Deferred to [gemini-voice-acceptance](gemini-voice-acceptance.md) — verify physical microphone/playback and the real free-project application lifecycle in a fresh isolated synthetic conversation, complete PostgreSQL/outbox reload and new-session context, reconcile all original #40 criteria, and keep #44/#45 draft/blocked until verified implementation is merged and #40 closes. Deployment remains #26.
