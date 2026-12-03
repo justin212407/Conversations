@@ -13,6 +13,16 @@ import {
 } from "./api"
 
 import { pendingRequests, type PendingIntent } from "./pending"
+import {
+  createVoiceController,
+  initialVoiceState,
+  voiceBusy,
+  type VoiceController,
+  type VoiceState,
+  type ConnectVoiceSocket,
+} from "./voice/controller"
+import type { OpenVoiceAudio } from "./voice/audio"
+import type { VoiceMediaOwner } from "./voice/ownership"
 type Connection = ReturnType<typeof createConversationConnection>
 export type WorkspaceState = {
   account: "loading" | "ready" | "error"
@@ -39,6 +49,7 @@ export type WorkspaceState = {
   admission: OperationAdmission | null
   commandError: string | null
   changing: boolean
+  voice: VoiceState
 }
 const initial = (): WorkspaceState => ({
   account: "loading",
@@ -65,6 +76,7 @@ const initial = (): WorkspaceState => ({
   admission: null,
   commandError: null,
   changing: false,
+  voice: initialVoiceState(),
 })
 const unique = (items: Conversation[]) =>
   [...new Map(items.map((item) => [item.id, item])).values()].sort(
@@ -87,6 +99,9 @@ export function createWorkspaceStore(options: {
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">
   connection?: typeof createConversationConnection
   uuid?: () => string
+  voiceAudio?: OpenVoiceAudio
+  voiceSocket?: ConnectVoiceSocket
+  voiceMediaOwner?: VoiceMediaOwner
 }) {
   let state = initial(),
     running = false,
@@ -95,7 +110,8 @@ export function createWorkspaceStore(options: {
     listRequest = 0,
     olderRequest = 0,
     controller: AbortController | undefined,
-    connection: Connection | undefined
+    connection: Connection | undefined,
+    voice: VoiceController | undefined
   const listeners = new Set<() => void>(),
     uuid = options.uuid ?? (() => crypto.randomUUID())
   const storage = () => options.storage ?? globalThis.sessionStorage
@@ -129,6 +145,8 @@ export function createWorkspaceStore(options: {
     const id = state.selectedId,
       session = generation,
       selected = ++selection
+    voice?.close()
+    voice = undefined
     if (!id || !state.accountId || !running) return
     let intent: PendingIntent | null = null,
       storageError: string | null = null
@@ -152,7 +170,36 @@ export function createWorkspaceStore(options: {
       commandError: storageError,
       sending: false,
       changing: false,
+      voice: initialVoiceState(),
     })
+    const selectedVoice = createVoiceController({
+      accountId: state.accountId,
+      conversationId: id,
+      api: options.api.voice,
+      pending,
+      intent: intent?.kind === "voice" ? intent : null,
+      uuid,
+      openAudio: options.voiceAudio,
+      connectSocket: options.voiceSocket,
+      mediaOwner: options.voiceMediaOwner,
+      onChange: (next) => {
+        if (!current(session, id, selected) || voice !== selectedVoice) return
+        const wasBusy = voiceBusy(state.voice)
+        emit({
+          voice: next,
+          intent:
+            next.intent ??
+            (state.intent?.kind === "voice" ? null : state.intent),
+        })
+        if (wasBusy && !voiceBusy(next) && next.session) {
+          connection?.stop()
+          connection?.start()
+          void refreshList()
+        }
+      },
+    })
+    voice = selectedVoice
+    emit({ voice: voice.snapshot() })
     connection = (options.connection ?? createConversationConnection)({
       apiUrl: options.url,
       conversationId: id,
@@ -194,6 +241,9 @@ export function createWorkspaceStore(options: {
             ? { admission: null }
             : {}),
         })
+        voice?.reconcile(value.state.activeOperation)
+        if (value.phase === "unavailable" || metadata?.status === "archived")
+          voice?.stop()
       },
     })
     connection.start()
@@ -230,7 +280,7 @@ export function createWorkspaceStore(options: {
         emit({ listLoading: false, listError: userError(error) })
     }
   }
-  async function deliver(intent: PendingIntent) {
+  async function deliver(intent: Exclude<PendingIntent, { kind: "voice" }>) {
     const session = generation,
       id = state.selectedId,
       account = state.accountId,
@@ -339,6 +389,8 @@ export function createWorkspaceStore(options: {
       controller?.abort()
       connection?.stop()
       connection = undefined
+      voice?.close()
+      voice = undefined
       const selectedId = state.selectedId
       emit({ ...initial(), selectedId })
     },
@@ -346,6 +398,8 @@ export function createWorkspaceStore(options: {
       if (state.selectedId === id) return
       selection++
       olderRequest++
+      voice?.close()
+      voice = undefined
       connection?.stop()
       connection = undefined
       emit({
@@ -363,6 +417,7 @@ export function createWorkspaceStore(options: {
         admission: null,
         sending: false,
         changing: false,
+        voice: initialVoiceState(),
       })
       if (state.account === "ready") connect()
     },
@@ -400,12 +455,14 @@ export function createWorkspaceStore(options: {
       }
     },
     setDraft(draft: string) {
-      if (!state.intent) emit({ draft, commandError: null })
+      if (!state.intent || state.intent.kind === "voice")
+        emit({ draft, commandError: null })
     },
     send() {
       const content = state.draft
       if (
         state.intent ||
+        voiceBusy(state.voice) ||
         state.sending ||
         state.phase !== "live" ||
         state.conversation?.activeOperation ||
@@ -427,11 +484,41 @@ export function createWorkspaceStore(options: {
       void deliver({ kind: "text", clientRequestId: uuid(), content })
     },
     checkDelivery() {
-      if (state.intent && !state.sending) void deliver(state.intent)
+      if (state.intent?.kind === "voice") void voice?.check()
+      else if (state.intent && !state.sending) void deliver(state.intent)
     },
     retry(operationId: string) {
-      if (state.intent || state.sending || state.phase !== "live") return
+      if (
+        state.intent ||
+        voiceBusy(state.voice) ||
+        state.conversation?.activeOperation?.kind === "voice" ||
+        state.sending ||
+        state.phase !== "live"
+      )
+        return
       void deliver({ kind: "retry", clientRequestId: uuid(), operationId })
+    },
+    startVoice() {
+      if (
+        !voice ||
+        state.account !== "ready" ||
+        state.phase !== "live" ||
+        state.intent ||
+        state.sending ||
+        state.conversation?.activeOperation ||
+        state.admission ||
+        state.conversation?.conversation?.status !== "active"
+      )
+        return
+      void voice.start()
+    },
+    stopVoice() {
+      voice?.reconcile(state.conversation?.activeOperation ?? null)
+      voice?.stop()
+    },
+    checkVoice() {
+      voice?.reconcile(state.conversation?.activeOperation ?? null)
+      void voice?.check()
     },
     reconnect() {
       connection?.stop()

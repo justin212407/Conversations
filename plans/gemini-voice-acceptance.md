@@ -22,14 +22,14 @@ All remaining #40 acceptance across exact source, authentication/audio, trusted 
 
 1. Audit implemented source and original eight #40 criteria; fill genuine missing tests/diagnostics alongside relevant feature ownership without manufacturing capability from fixtures.
 2. Run appropriate isolated shared/database/API/provider/workspace/regression/audit gates. Retain the existing deterministic signed-session versus separately recorded real Clerk distinction and actual hosted-CI status.
-3. Absorb the actual microphone/history lifecycle follow-up from [gemini-voice-relay](gemini-voice-relay.md) through this plan's existing real-application checks. Recheck the exact existing free project/key and quotas before bounded synthetic real audio through the actual adapters. Verify application microphone/playback, user/assistant persistence, repeated identities, reload/reopen/new-session context, interruption/denial/provider failure and usable text afterward. Do not claim owner hardware heard audio from byte-only fixtures.
+3. Absorb the actual microphone/history lifecycle follow-ups from [gemini-voice-relay](gemini-voice-relay.md) and [gemini-voice-workspace](gemini-voice-workspace.md) through this plan's existing real-application checks. Use a fresh isolated database/conversation containing only synthetic content; preserve the separately verified owner baseline history untouched. Recheck the exact existing free project/key and quotas before bounded synthetic real audio through the actual adapters. Verify application microphone/playback, user/assistant persistence, repeated identities, reload/reopen/new-session context, interruption/denial/provider failure and usable text afterward. Do not claim owner hardware heard audio from byte-only fixtures.
 4. Independently review exact source and actual local Command Code model verdicts, preserve private raw captures and update the ignored local journal after each small change. Merge every dependent stage before this stage.
 5. Reconcile #40 and aggregate plan only after required acceptance is verified and implementation merged. #44/#45 may then be reassessed, never automatically merged merely because the blocker cleared. Production evidence remains #26.
 
 ## Validation
 
 - [ ] Appropriate automated/store/provider/browser/service/security checks pass at the final source with source/platform/evidence boundaries explicit.
-- [ ] Actual free-project application microphone/audio, PostgreSQL identities/outbox/reload/new-session full context are verified (deferred from [gemini-voice-relay](gemini-voice-relay.md)).
+- [ ] Actual free-project application microphone/audio, PostgreSQL identities/outbox/reload/new-session full context are verified using the isolated synthetic conversation, with original #40 criteria reconciled and #44/#45 still gated until verified merge and issue closure (deferred from [gemini-voice-relay](gemini-voice-relay.md) and [gemini-voice-workspace](gemini-voice-workspace.md)).
 - [ ] Interrupt/late work/denial/failure/cleanup and usable text afterward are verified without paid fallback or fabricated hearing/finality claims.
 - [ ] Independent exact-source and separate-model reviews clear the implementation; all original #40 acceptance is reconciled only after verified merge.
 
