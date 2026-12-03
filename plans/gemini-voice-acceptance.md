@@ -41,6 +41,10 @@ Free quota/account access and representative microphone/playback verification ma
 
 Absorbs the contract stage's actual integrated voice verification, source/evidence privacy and all original #40 acceptance. Existing completed text and probe plans remain frozen.
 
+The [eight-group acceptance matrix](../docs/gemini-voice-acceptance.md) audits merged main `8611fba2626b3bc3c6d813704e5bade856eea142` against the original issue. Private adapters, ownership/finality/persistence, native browser processing and allowlisted voice diagnostics are implemented and have scoped recorded evidence. The genuine deterministic gaps are integrated fresh-document/list/reopen/new-session exact context and integrated ASR/provider failure followed by normal text; this stage adds those assertions through existing real-service rendered fixtures. No production runtime or diagnostics redesign is indicated. Physical microphone/hearing and real free-project application checks remain separately pending with the parent.
+
+Own frozen installation, all seven service builds, five targeted rendered cases, scoped strict lint and documentation checks pass. An initial host run failed the three speech-dependent cases when running AudioContexts had stalled clocks and produced no Worklet frames; the two non-speech cleanup cases passed. Chromium's documented fake output stream is now explicit only in this synthetic fixture, restoring real WebAudio/Worklet scheduling independently of host speaker availability. The changed-condition five-case run passes; it does not prove hearing. Original failed receipts are retained, no product timers/rates/finality were weakened, and unchanged broad gates were not repeated. Final reviews, real application evidence and closeout remain pending; validation is not prematurely checked.
+
 ## Follow-ups
 
 - Issue [#24](https://github.com/justin212407/Conversations/issues/24) — reassess blocked draft PR #44 after #40, retaining production security requirements.
