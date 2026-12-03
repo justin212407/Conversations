@@ -151,6 +151,7 @@ type Run = {
   localClose?: Promise<void>
   setupTimer?: ReturnType<typeof setTimeout>
   expiryTimer?: ReturnType<typeof setTimeout>
+  removeLifecycle?: () => void
 }
 
 /** Owns one selected account/conversation. It never reconnects recording implicitly. */
@@ -165,6 +166,7 @@ export function createVoiceController(options: {
   connectSocket?: ConnectVoiceSocket
   uuid?: () => string
   mediaOwner?: VoiceMediaOwner
+  lifecycle?: Pick<EventTarget, "addEventListener" | "removeEventListener">
 }) {
   let state: VoiceState = {
       ...initialVoiceState(),
@@ -179,6 +181,9 @@ export function createVoiceController(options: {
     ending: { id: string; promise: Promise<void> } | undefined
   const uuid = options.uuid ?? (() => crypto.randomUUID())
   const media = options.mediaOwner ?? documentVoiceMediaOwner()
+  const lifecycle =
+    options.lifecycle ??
+    (typeof globalThis.addEventListener === "function" ? globalThis : undefined)
   function mediaState(value: VoiceState): VoiceState {
     const phase = media.snapshot()
     const owns = media.owns(run?.lease)
@@ -230,6 +235,8 @@ export function createVoiceController(options: {
     owner.joined = false
     clearTimeout(owner.setupTimer)
     clearTimeout(owner.expiryTimer)
+    owner.removeLifecycle?.()
+    owner.removeLifecycle = undefined
     owner.activity = undefined
     owner.audio?.capture(false)
     owner.audio?.interrupt()
@@ -405,6 +412,7 @@ export function createVoiceController(options: {
     if (!active(owner)) return
     try {
       if (raw instanceof ArrayBuffer) {
+        if (!owner.joined) throw new Error("Voice not joined")
         const frame = decodeVoiceFrame(new Uint8Array(raw), "output")
         const activity = owner.activity
         if (
@@ -548,6 +556,12 @@ export function createVoiceController(options: {
     failure = null
     run = owner
     opening = true
+    const leaving = () => {
+      if (active(owner)) stop()
+    }
+    lifecycle?.addEventListener("pagehide", leaving)
+    owner.removeLifecycle = () =>
+      lifecycle?.removeEventListener("pagehide", leaving)
     emit({
       ...initialVoiceState(),
       phase: "permission",

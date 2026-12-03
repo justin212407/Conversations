@@ -78,6 +78,21 @@ function fixture(
     },
   }
   const pending = pendingRequests(() => storage)
+  const target = new EventTarget(),
+    lifecycleListeners = new Set<EventListenerOrEventListenerObject>()
+  const lifecycle: Pick<
+    EventTarget,
+    "addEventListener" | "removeEventListener"
+  > = {
+    addEventListener(type, listener, options) {
+      if (listener) lifecycleListeners.add(listener)
+      target.addEventListener(type, listener, options)
+    },
+    removeEventListener(type, listener, options) {
+      if (listener) lifecycleListeners.delete(listener)
+      target.removeEventListener(type, listener, options)
+    },
+  }
   if (settings.intent) pending.save(accountId, conversationId, settings.intent)
   const sent: (string | Uint8Array)[] = [],
     played: number[] = [],
@@ -112,6 +127,7 @@ function fixture(
     },
   }
   const controller = createVoiceController({
+    lifecycle,
     mediaOwner: settings.mediaOwner ?? createVoiceMediaOwner(),
     accountId,
     conversationId,
@@ -217,6 +233,9 @@ function fixture(
     receipt,
     controls,
     output,
+    raw: (value: unknown) => callbacks!.message(value),
+    pagehide: () => target.dispatchEvent(new Event("pagehide")),
+    lifecycleCount: () => lifecycleListeners.size,
     drain: () => drain?.(),
     counts: () => ({
       permissionCalls,
@@ -457,6 +476,7 @@ test("an old admission after Check and a newer explicit Start cannot clear its U
   const first = deferred<VoiceSession>(),
     next = deferred<VoiceSession>()
   let calls = 0
+  const serverEnds: Array<{ conversationId: string; sessionId: string }> = []
   const f = fixture(t, {
     start: async () => {
       calls++
@@ -464,12 +484,10 @@ test("an old admission after Check and a newer explicit Start cannot clear its U
       if (calls === 2) return { ...f.session, status: "ended" }
       return next.promise
     },
-    end: async (_id, sid) => ({
-      ...f.session,
-      sessionId: sid,
-      operationId: sid,
-      status: "ended",
-    }),
+    end: async (id, sid) => {
+      serverEnds.push({ conversationId: id, sessionId: sid })
+      return { ...f.session, sessionId: sid, operationId: sid, status: "ended" }
+    },
   })
   const oldStart = f.controller.start()
   await flush()
@@ -482,6 +500,8 @@ test("an old admission after Check and a newer explicit Start cannot clear its U
   assert.notEqual(newIntent.clientRequestId, oldIntent.clientRequestId)
   first.resolve({ ...f.session })
   await oldStart
+  assert.ok(serverEnds.some((end) => end.sessionId === f.session.sessionId))
+  assert.ok(serverEnds.every((end) => end.conversationId === f.conversationId))
   assert.equal(
     f.controller.snapshot().intent?.clientRequestId,
     newIntent.clientRequestId
@@ -501,6 +521,40 @@ test("an old admission after Check and a newer explicit Start cannot clear its U
   })
   await newStart
   assert.equal(f.controller.snapshot().sessionId, sid)
+  assert.ok(serverEnds.every((end) => end.sessionId !== sid))
+})
+
+test("binary output before session.ready is rejected rather than treated as stale activity output", async (t) => {
+  const f = fixture(t)
+  await f.controller.start()
+  const frame = encodeVoiceFrame(
+    { activityId: randomUUID(), sequence: 1, pcm: new Uint8Array(4800) },
+    "output"
+  )
+  f.raw(frame.buffer)
+  await flush()
+  assert.equal(f.played.length, 0)
+  assert.equal(f.counts().ends, 1)
+  assert.equal(
+    f.controls().some((message) => message.type === "playback.finished"),
+    false
+  )
+})
+
+test("pagehide during permission fences late media without admission and removes its lifecycle listener", async (t) => {
+  const permission = deferred<VoiceAudio>(),
+    f = fixture(t, { openAudio: () => permission.promise })
+  const starting = f.controller.start()
+  assert.equal(f.lifecycleCount(), 1)
+  f.pagehide()
+  assert.equal(f.lifecycleCount(), 0)
+  assert.equal(f.controller.snapshot().cleanupPending, true)
+  permission.resolve(f.audio)
+  await starting
+  await flush()
+  assert.equal(f.counts().closes, 1)
+  assert.equal(f.starts.length, 0)
+  assert.equal(f.controller.snapshot().cleanupPending, false)
 })
 
 test("definitive rejected Check clears only its unresolved UUID without requesting a microphone", async (t) => {

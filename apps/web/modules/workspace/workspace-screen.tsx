@@ -244,6 +244,7 @@ export function WorkspaceScreen({
   store: WorkspaceStore
   navigate: (id: string | null) => void
 }) {
+  useEffect(() => () => store.stopVoice(), [store])
   const [renaming, setRenaming] = useState(false),
     [title, setTitle] = useState(""),
     [deleting, setDeleting] = useState(false),

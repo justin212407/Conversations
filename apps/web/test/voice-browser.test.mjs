@@ -198,3 +198,36 @@ test("failed initialization retains a rejected real-context close across replace
   )
   await page.evaluate(() => globalThis.voiceAudioFixture.close())
 })
+
+test("a rejected native source start disconnects the node and cannot acknowledge an unaccepted frame", async (t) => {
+  const page = await fixture(t)
+  const failed = await page.evaluate(() =>
+    globalThis.voiceAudioFixture.rejectedStart()
+  )
+  assert.deepEqual(failed, {
+    rejected: true,
+    rejectedAck: true,
+    disconnected: 1,
+  })
+  await page.waitForFunction(
+    () => globalThis.voiceAudioFixture.stats().acknowledged === 1
+  )
+  const played = await page.evaluate(() => globalThis.voiceAudioFixture.stats())
+  assert.ok(played.ackAt - played.startedAt >= 80)
+  await page.evaluate(() => globalThis.voiceAudioFixture.close())
+})
+
+test("a lease closed during late permission cannot allocate a context even without an aborted signal", async (t) => {
+  const page = await fixture(t)
+  const cancelled = await page.evaluate(() =>
+    globalThis.voiceAudioFixture.cancelledAcquisition()
+  )
+  assert.deepEqual(cancelled, {
+    rejected: true,
+    signalAborted: false,
+    allocations: 0,
+    tracks: ["ended"],
+    ownership: "free",
+  })
+  await page.evaluate(() => globalThis.voiceAudioFixture.close())
+})

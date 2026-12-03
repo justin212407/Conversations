@@ -13,10 +13,29 @@ import { pendingRequests } from "../modules/workspace/pending"
 
 const nativeContext = globalThis.AudioContext
 const contexts: AudioContext[] = []
+let rejectNextStart = false,
+  disconnectedSources = 0
 class ObservedContext extends nativeContext {
   constructor(options?: AudioContextOptions) {
     super(options)
     contexts.push(this)
+  }
+  createBufferSource() {
+    const node = super.createBufferSource()
+    const start = node.start.bind(node),
+      disconnect = node.disconnect.bind(node)
+    node.start = (when, offset, duration) => {
+      if (rejectNextStart) {
+        rejectNextStart = false
+        throw new Error("Synthetic rejected start")
+      }
+      start(when, offset, duration)
+    }
+    node.disconnect = () => {
+      disconnectedSources++
+      disconnect()
+    }
+    return node
   }
 }
 globalThis.AudioContext = ObservedContext
@@ -43,7 +62,8 @@ Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
     return stream!
   },
 })
-async function initialize() {
+async function prepareSource() {
+  if (source && source.state !== "closed") await source.close()
   source = new nativeContext({ sampleRate: 48000 })
   const oscillator = source.createOscillator()
   oscillator.frequency.value = 440
@@ -54,6 +74,9 @@ async function initialize() {
   oscillator.start()
   await source.resume()
   stream = destination.stream
+}
+async function initialize() {
+  await prepareSource()
   lease = documentVoiceMediaOwner().claim()
   audio = await lease.acquire(() =>
     openVoiceAudio({
@@ -131,6 +154,87 @@ const fixture = {
     })
   },
   interrupt: () => audio!.interrupt(),
+  rejectedStart() {
+    audio!.interrupt()
+    acknowledged = ackAt = 0
+    startedAt = performance.now()
+    audio!.play(new Uint8Array(4800), 1)
+    const disconnectedBefore = disconnectedSources
+    rejectNextStart = true
+    let rejected = false,
+      rejectedAck = false
+    try {
+      audio!.play(new Uint8Array(4800), 2)
+    } catch {
+      rejected = true
+    }
+    try {
+      audio!.finish(2, () => {
+        acknowledged++
+      })
+    } catch {
+      rejectedAck = true
+    }
+    audio!.finish(1, () => {
+      acknowledged++
+      ackAt = performance.now()
+    })
+    return {
+      rejected,
+      rejectedAck,
+      disconnected: disconnectedSources - disconnectedBefore,
+    }
+  },
+  async cancelledAcquisition() {
+    await lease?.close().catch(() => {})
+    await prepareSource()
+    const before = contexts.length,
+      signal = new AbortController().signal
+    const original = navigator.mediaDevices.getUserMedia
+    let grant!: () => void
+    const permission = new Promise<void>((resolve) => {
+      grant = resolve
+    })
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async () => {
+        requested++
+        await permission
+        return stream!
+      },
+    })
+    lease = documentVoiceMediaOwner().claim()
+    const owner = lease
+    const acquiring = owner.acquire(() =>
+      openVoiceAudio({
+        signal,
+        ownership: owner,
+        onSpeech() {},
+        onFailure() {},
+      })
+    )
+    void acquiring.catch(() => {})
+    const joining = owner.close()
+    grant()
+    let rejected = false
+    try {
+      await acquiring
+    } catch {
+      rejected = true
+    }
+    await joining
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: original,
+    })
+    return {
+      rejected,
+      signalAborted: signal.aborted,
+      allocations: contexts.length - before,
+      tracks: stream!.getTracks().map((t) => t.readyState),
+      ownership: documentVoiceMediaOwner().snapshot(),
+    }
+  },
   overflow() {
     audio!.interrupt()
     try {

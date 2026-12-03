@@ -199,3 +199,105 @@ test("actual rendered denial, interruption, reload and account selection never r
     )
   )
 })
+
+test("pagehide during pending permission closes a late real stream and creates no voice admission", async (t) => {
+  const f = await voiceWorkspaceFixture(t),
+    { page } = f
+  await page.evaluate(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices
+    )
+    const Native = globalThis.AudioContext
+    globalThis.captureContextAllocations = 0
+    globalThis.AudioContext = class extends Native {
+      constructor(options) {
+        super(options)
+        if (options?.sampleRate === 16000)
+          globalThis.captureContextAllocations++
+      }
+    }
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: (...args) =>
+        new Promise((resolve, reject) => {
+          globalThis.grantPendingPermission = () =>
+            original(...args).then(resolve, reject)
+        }),
+    })
+  })
+  await page.getByRole("button", { name: "Start voice", exact: true }).click()
+  await page.waitForFunction(
+    () => typeof globalThis.grantPendingPermission === "function"
+  )
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")))
+  await page.evaluate(() => globalThis.grantPendingPermission())
+  await page.waitForFunction(
+    () =>
+      !globalThis.serviceFixture.store.snapshot().voice.permissionPending &&
+      !globalThis.serviceFixture.store.snapshot().voice.cleanupPending
+  )
+  assert.equal(
+    await page.evaluate(() => globalThis.captureContextAllocations),
+    0
+  )
+  assert.equal(f.provider.responses.length, 0)
+  assert.equal(
+    (await f.api.pool.query("SELECT count(*)::int n FROM voice_sessions"))
+      .rows[0].n,
+    0
+  )
+  assert.ok(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).tracks.every(
+      (s) => s === "ended"
+    )
+  )
+})
+
+test("unmounting the production screen stops voice while its session provider stays mounted", async (t) => {
+  const f = await voiceWorkspaceFixture(t),
+    { page } = f
+  await page.getByRole("button", { name: "Start voice", exact: true }).click()
+  await page.getByText("Listening — speak naturally", { exact: true }).waitFor()
+  const session = await page.evaluate(() => {
+    const store = globalThis.serviceFixture.store
+    globalThis.retainedWorkspaceStore = store
+    return store.snapshot().voice.sessionId
+  })
+  assert.ok(session)
+  // An unrelated rerender preserves the active owner. Only removing the screen
+  // should stop capture, even though the account/session provider is retained.
+  await page.evaluate(() => globalThis.serviceFixture.refresh())
+  await page.getByText("Listening — speak naturally", { exact: true }).waitFor()
+  await page.evaluate(() => globalThis.serviceFixture.showWorkspace(false))
+  await page.waitForFunction(
+    () =>
+      !globalThis.serviceFixture.store.snapshot().conversation
+        .activeOperation &&
+      !globalThis.serviceFixture.store.snapshot().voice.cleanupPending
+  )
+  assert.ok(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).tracks.every(
+      (s) => s === "ended"
+    )
+  )
+  await page.evaluate(() => globalThis.serviceFixture.showWorkspace(true))
+  await page.getByRole("button", { name: "Start voice", exact: true }).waitFor()
+  assert.equal(
+    await page.evaluate(
+      () =>
+        globalThis.serviceFixture.store === globalThis.retainedWorkspaceStore
+    ),
+    true
+  )
+  assert.equal(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).requests,
+    1
+  )
+  assert.equal(f.provider.responses.length, 0)
+  const result = await f.api.request(
+    "GET",
+    `/v1/conversations/${f.conversation.id}/voice-sessions/${session}`
+  )
+  // The relay disconnect may settle the session before the explicit end joins.
+  assert.ok(["ended", "interrupted"].includes(result.json().status))
+})

@@ -103,7 +103,7 @@ export const openVoiceAudio: OpenVoiceAudio = async (options) => {
   options.signal.addEventListener("abort", abort, { once: true })
   options.ownership.own(close)
   try {
-    if (options.signal.aborted) throw new Error("Voice cancelled")
+    if (options.signal.aborted || closing) throw new Error("Voice cancelled")
     context = new AudioContext({
       sampleRate: VOICE_LIMITS.inputSampleRate,
       latencyHint: "interactive",
@@ -198,9 +198,22 @@ export const openVoiceAudio: OpenVoiceAudio = async (options) => {
           }
         }
         playing.add(node)
+        try {
+          node.start(start)
+        } catch {
+          node.onended = null
+          playing.delete(node)
+          try {
+            node.stop()
+          } catch {
+            /* A never-started source cannot stop. */
+          }
+          node.disconnect()
+          throw new Error("Voice playback could not start")
+        }
+        // A frame becomes eligible for final acknowledgement only after start.
         nextTime = start + duration
         scheduled = frame
-        node.start(start)
       },
       finish(lastFrame, done) {
         if (closing || lastFrame !== scheduled || lastFrame < 1 || drain)
