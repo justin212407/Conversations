@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [gemini-voice-workspace]
 specs:
   - specs/behaviors/gemini-voice.md
