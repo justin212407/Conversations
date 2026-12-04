@@ -70,7 +70,13 @@ interface ActivityOwner {
   pcm: Uint8Array[]
   outputSequence: number
   outputBytes: number
+  userCommitted: boolean
+  heldOutput: Uint8Array[]
+  heldBytes: number
+  heldCaption?: string
+  heldCaptionBytes: number
   sealed: boolean
+  boundarySent: boolean
   acknowledged: boolean
   tasks: Set<Promise<void>>
   inputTimer?: NodeJS.Timeout
@@ -225,6 +231,9 @@ export class VoiceConnection {
     clearTimeout(activity.inputTimer)
     clearTimeout(activity.ackTimer)
     activity.pcm = []
+    activity.heldOutput = []
+    activity.heldBytes = activity.heldCaptionBytes = 0
+    activity.heldCaption = undefined
     activity.controller.abort()
   }
   private async joinActivity(activity: ActivityOwner | undefined) {
@@ -265,7 +274,9 @@ export class VoiceConnection {
       state:
         activity.activity.status === "completed"
           ? "listening"
-          : activity.outputSequence > 0 && !activity.acknowledged
+          : activity.userCommitted &&
+              activity.outputSequence > 0 &&
+              !activity.acknowledged
             ? "speaking"
             : "transcribing",
     })
@@ -305,18 +316,75 @@ export class VoiceConnection {
         VOICE_LIMITS.bufferBytes
       )
         throw new VoiceProviderError("output_limit")
-      this.send(frame)
+      if (activity.userCommitted) this.send(frame)
+      else {
+        const cost = frame.byteLength + 128
+        if (
+          activity.heldOutput.length +
+            (activity.heldCaption === undefined ? 0 : 1) >=
+            4096 ||
+          activity.heldBytes + activity.heldCaptionBytes + cost >
+            VOICE_LIMITS.bufferBytes
+        )
+          throw new VoiceProviderError("output_limit")
+        // encodeVoiceFrame owns a copy, including its activity/sequence header.
+        activity.heldOutput.push(frame)
+        activity.heldBytes += cost
+      }
       activity.outputSequence = output.frame
       activity.outputBytes += output.pcm.byteLength
       if (activity.outputSequence === 1) this.progress(activity)
     } else if (output.type === "transcript") {
-      this.send({
+      const caption: VoiceServerControl = {
         version: 1,
         type: "output.caption",
         activityId: activity.activity.activityId,
         content: output.content,
-      })
+      }
+      if (activity.userCommitted) this.send(caption)
+      else {
+        voiceServerControlSchema.parse(caption)
+        const cost = Buffer.byteLength(output.content) + 128
+        if (
+          activity.heldOutput.length >= 4096 ||
+          activity.heldBytes + cost > VOICE_LIMITS.bufferBytes
+        )
+          throw new VoiceProviderError("output_limit")
+        activity.heldCaption = output.content
+        activity.heldCaptionBytes = cost
+      }
     } else throw new VoiceProviderError("provider_error")
+  }
+
+  /** A browser may hear a response only after its authoritative user is durable. */
+  private releaseOutput(activity: ActivityOwner) {
+    if (!this.active(activity) || !activity.userCommitted) return
+    for (const frame of activity.heldOutput) this.send(frame)
+    activity.heldOutput = []
+    activity.heldBytes = 0
+    if (activity.heldCaption !== undefined) {
+      this.send({
+        version: 1,
+        type: "output.caption",
+        activityId: activity.activity.activityId,
+        content: activity.heldCaption,
+      })
+      activity.heldCaption = undefined
+      activity.heldCaptionBytes = 0
+    }
+    if (activity.sealed && !activity.boundarySent) {
+      this.send({
+        version: 1,
+        type: "response.end",
+        activityId: activity.activity.activityId,
+        lastFrame: activity.outputSequence,
+      })
+      activity.boundarySent = true
+      activity.ackTimer = setTimeout(
+        () => this.scheduleFinish("interrupted", "timeout"),
+        VOICE_LIMITS.playbackAckMs
+      )
+    }
   }
 
   private readonly receive = (raw: RawData, binary: boolean) => {
@@ -342,8 +410,11 @@ export class VoiceConnection {
         control.clientRequestId = control.clientRequestId.toLowerCase()
       if (control && "activityId" in control)
         control.activityId = control.activityId.toLowerCase()
-      if (control?.type === "playback.finished")
+      if (control?.type === "playback.finished") {
         control.sessionId = control.sessionId.toLowerCase()
+        if (!this.current?.boundarySent)
+          throw new VoiceProviderError("provider_error")
+      }
       if (control?.type === "session.stop") {
         this.scheduleFinish("ended")
         return
@@ -445,7 +516,12 @@ export class VoiceConnection {
         pcm: [],
         outputSequence: 0,
         outputBytes: 0,
+        userCommitted: false,
+        heldOutput: [],
+        heldBytes: 0,
+        heldCaptionBytes: 0,
         sealed: false,
+        boundarySent: false,
         acknowledged: false,
         tasks: new Set(),
         provider: this.options.providerFactory(),
@@ -505,16 +581,7 @@ export class VoiceConnection {
             )
             if (!this.active(activity)) return
             activity.sealed = true
-            this.send({
-              version: 1,
-              type: "response.end",
-              activityId: activity.activity.activityId,
-              lastFrame: result.finalFrame,
-            })
-            activity.ackTimer = setTimeout(
-              () => this.scheduleFinish("interrupted", "timeout"),
-              VOICE_LIMITS.playbackAckMs
-            )
+            this.releaseOutput(activity)
             this.progress(activity)
           })
           .catch((error: unknown) => {
@@ -565,6 +632,9 @@ export class VoiceConnection {
           ...this.identity(activity),
           content
         )
+        if (!this.active(activity)) return
+        activity.userCommitted = true
+        this.releaseOutput(activity)
         this.progress(activity)
       }
       this.track(
@@ -586,6 +656,7 @@ export class VoiceConnection {
       if (
         control.sessionId !== this.options.grant.sessionId ||
         !activity.sealed ||
+        !activity.boundarySent ||
         control.lastFrame !== activity.outputSequence
       )
         throw new VoiceProviderError("provider_error")
