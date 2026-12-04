@@ -12,7 +12,7 @@ issues: [40]
 
 ## Scope
 
-Prove the integrated free-provider application voice/text lifecycle before #40 completion. Correct the private transcription parser’s rejection of documented opaque `thoughtSignature` metadata discovered in actual application use, without changing transcript authority or finality. Keep deployment/cutover under #26 and blocked follow-up PRs #44/#45 unmerged until #40 actually closes.
+Prove the integrated free-provider application voice/text lifecycle before #40 completion. Correct the private transcription parser’s rejection of documented opaque `thoughtSignature` metadata discovered in actual application use, without changing transcript authority or finality. Correct the live-discovered heard-reply/unfinished-ASR race by gating audible response delivery on authoritative user persistence, with bounded transient retention and unchanged playback finality/Stop/barge-in safety. Keep deployment/cutover under #26 and blocked follow-up PRs #44/#45 unmerged until #40 actually closes.
 
 ## Implements
 
@@ -52,6 +52,12 @@ Actual application checks on 2026-12-04 exposed a private ASR parser conformance
 This stage now includes a narrow production parser correction and native-HTTP regression: accept only an optional string `thoughtSignature` beside the single text part, discard it, and return only the strict bounded transcript. Malformed metadata, hidden thought/tool/content fields, multipart responses, blocking/non-STOP candidates and extra transcript JSON remain rejected without retry. Preserve response-size limits and all independent completion gates. The specification and completed predecessor plans stay unchanged. Complete live lifecycle acceptance, updated exact-source reviews/media and verified merge remain pending.
 
 The native-HTTP regression failed on the old parser with fixed `provider_error` (one targeted case), then passed after allowing only the documented optional string metadata. The focused run reports 17 passing tests, including fifteen rejection subcases preserving malformed-type/content, terminal/schema and oversized-response failure with exactly one request. All 85 provider tests, provider build/typecheck and strict ESLint pass. Only the private parser, its provider tests and active acceptance evidence change; no browser/domain/storage contracts, dependency, specification, finality rule or completed plan changes. Updated independent reviews and corrected-source live application acceptance remain pending.
+
+## Live-discovered heard-reply/transcription race
+
+A later physical test heard short Ready/Blue pine replies, then spoke again or stopped before authoritative ASR finished. The first two user rows remained empty/interrupted; subsequent sessions correctly lacked the code in completed context. Actual logs show successful Live generation and one exact playback acknowledgement followed by cancellation of still-pending ASR, not a quota or session-expiry diagnosis. A private deterministic real-API fixture reproduces the same sequence in under a second: held ASR, audible sealed response, exact acknowledgement, Stop, then empty interrupted user history. Earlier controlled tests waited for all rows to finish and therefore did not cover this natural interaction.
+
+Before implementation, the voice behavior specification now requires authoritative user persistence before any response audio/caption release. Keep Live generation concurrent but retain only bounded transient output until commit; release in order and emit response-end/start its acknowledgement deadline only after release is valid. Failure/new speech/Stop clears retained output and preserves existing epoch fences. No browser-generated transcript authority, relaxed finality, automatic retries, hidden recording or user-history rewrites. Add delayed-ASR/early-Live and Stop/new-speech/failure regressions at the real service seam, then verify the complete affected suites and review exact new source. Physical acceptance and closeout remain pending.
 
 ## Follow-ups
 
