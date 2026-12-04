@@ -120,7 +120,11 @@ export function transcriptionResult(value: unknown): string {
   const part = record(content.parts[0])
   if (
     !part ||
-    Object.keys(part).some((key) => key !== "text") ||
+    Object.keys(part).some(
+      (key) => key !== "text" && key !== "thoughtSignature"
+    ) ||
+    (part.thoughtSignature !== undefined &&
+      typeof part.thoughtSignature !== "string") ||
     typeof part.text !== "string"
   )
     throw new VoiceProviderError("provider_error")

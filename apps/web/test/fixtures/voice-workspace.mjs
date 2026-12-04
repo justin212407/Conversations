@@ -141,7 +141,7 @@ export async function voiceWorkspaceFixture(t, browserOptions = {}) {
     REALTIME_HEARTBEAT_MS: "1000",
   })
   const provider = { responses: [], transcriptions: [] }
-  const mode = { responseFrames: 3 }
+  const mode = { responseFrames: 3, asrFailure: null }
   const api = await createConversationApi(
     { after: (fn) => cleanup.push(fn) },
     {
@@ -154,7 +154,10 @@ export async function voiceWorkspaceFixture(t, browserOptions = {}) {
           auth,
           config: voiceConfig,
           providerFactory() {
-            const adapter = fakeProvider({}, provider)
+            const adapter = fakeProvider(
+              { asrFailure: mode.asrFailure },
+              provider
+            )
             const open = adapter.openResponse
             adapter.openResponse = (options) => {
               const response = open(options)
@@ -255,7 +258,13 @@ export async function voiceWorkspaceFixture(t, browserOptions = {}) {
     }
   })
   const conversation = await api.create("Voice architecture notebook")
-  const browser = await chromium.launch({ headless: true })
+  // Native WebAudio runs against Chromium's fake output stream, independently
+  // of host speaker availability. This synthetic gate never proves hearing.
+  // https://chromium.googlesource.com/chromium/src/+/HEAD/media/base/media_switches.cc
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-audio-output"],
+  })
   cleanup.push(() => browser.close())
   const context = await browser.newContext(browserOptions)
   await context.exposeBinding(

@@ -11,7 +11,7 @@ async function speak(page) {
   await page.evaluate(() => globalThis.syntheticVoice.speak(0))
 }
 
-test("rendered shared session traverses actual voice HTTP/WS/PG, repeated VAD turns, exact playback and usable text", async (t) => {
+test("rendered repeated voice/text turns survive reload/reopen and seed an explicit new session with exact completed PostgreSQL context", async (t) => {
   const f = await voiceWorkspaceFixture(t),
     { page } = f
   assert.equal(
@@ -82,6 +82,193 @@ test("rendered shared session traverses actual voice HTTP/WS/PG, repeated VAD tu
   await page
     .getByText("Text remains available after voice.", { exact: true })
     .waitFor()
+  await page.waitForFunction(
+    () =>
+      globalThis.serviceFixture.store
+        .snapshot()
+        .conversation.messages.filter((m) => m.state === "completed").length ===
+      6
+  )
+  const persisted = (
+      await f.api.request(
+        "GET",
+        `/v1/conversations/${f.conversation.id}/messages`
+      )
+    ).json().items,
+    document = await page.evaluate(() => globalThis.serviceFixture.documentId)
+  assert.deepEqual(persisted.slice(0, 4), history)
+  await page.reload()
+  await page.waitForFunction(
+    (prior) =>
+      globalThis.serviceFixture?.documentId !== prior &&
+      globalThis.serviceFixture?.store.snapshot().phase === "live",
+    document
+  )
+  await page.getByRole("link", { name: "Conversations", exact: true }).click()
+  await page.waitForFunction(
+    () => globalThis.serviceFixture.store.snapshot().selectedId === null
+  )
+  await page
+    .getByRole("link", { name: "Voice architecture notebook", exact: true })
+    .click()
+  await page.waitForFunction(
+    (id) =>
+      globalThis.serviceFixture.store.snapshot().selectedId === id &&
+      globalThis.serviceFixture.store.snapshot().phase === "live",
+    f.conversation.id
+  )
+  assert.deepEqual(
+    await page.evaluate(
+      () => globalThis.serviceFixture.store.snapshot().conversation.messages
+    ),
+    persisted
+  )
+  assert.equal(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).requests,
+    0
+  )
+  assert.equal(f.provider.responses.length, 2)
+  await page.getByRole("button", { name: "Start voice", exact: true }).click()
+  await page.getByText("Listening — speak naturally", { exact: true }).waitFor()
+  await speak(page)
+  await page.waitForFunction(
+    () =>
+      globalThis.serviceFixture.store
+        .snapshot()
+        .conversation.messages.filter((m) => m.state === "completed").length ===
+      8
+  )
+  assert.equal(f.provider.responses.length, 3)
+  assert.equal(f.provider.transcriptions.length, 3)
+  assert.deepEqual(
+    f.provider.responses[2].opts.context.map((m) => [m.role, m.content]),
+    persisted.map((m) => [m.role, m.content])
+  )
+  const resumed = (
+    await f.api.request(
+      "GET",
+      `/v1/conversations/${f.conversation.id}/messages`
+    )
+  ).json().items
+  assert.deepEqual(resumed.slice(0, 6), persisted)
+  assert.equal(new Set(resumed.map((m) => m.id)).size, 8)
+  assert.deepEqual(
+    resumed.map((m) => m.sequence),
+    [1, 2, 3, 4, 5, 6, 7, 8]
+  )
+  const events = (
+    await f.api.pool.query(
+      "SELECT payload FROM handoffs WHERE kind='event' AND conversation_id=$1 ORDER BY sequence",
+      [f.conversation.id]
+    )
+  ).rows.map((r) => r.payload)
+  assert.deepEqual(
+    events
+      .filter((e) => e.type === "message.completed")
+      .map((e) => e.payload.message.id),
+    resumed.map((m) => m.id)
+  )
+  assert.ok(
+    events.every((e, i) => !i || e.sequence === events[i - 1].sequence + 1)
+  )
+  const sessions = await f.api.pool.query(
+    "SELECT count(*)::int n FROM voice_sessions WHERE conversation_id=$1",
+    [f.conversation.id]
+  )
+  assert.equal(sessions.rows[0].n, 2)
+  await page.getByRole("button", { name: "Stop voice", exact: true }).click()
+  await page.waitForFunction(
+    () =>
+      !globalThis.serviceFixture.store.snapshot().conversation.activeOperation
+  )
+})
+
+test("rendered ASR/provider failure settles actual admission and leaves honest history and ordinary text usable", async (t) => {
+  const f = await voiceWorkspaceFixture(t),
+    { page } = f
+  f.mode.asrFailure = "provider_error"
+  await page.getByRole("button", { name: "Start voice", exact: true }).click()
+  await page.getByText("Listening — speak naturally", { exact: true }).waitFor()
+  await speak(page)
+  await page
+    .getByText(
+      "Voice was interrupted or its free quota is unavailable. Check the session, then try again later.",
+      { exact: true }
+    )
+    .waitFor()
+  await page.waitForFunction(() => {
+    const state = globalThis.serviceFixture.store.snapshot()
+    return (
+      !state.conversation.activeOperation &&
+      !state.voice.cleanupPending &&
+      state.conversation.messages.length === 2 &&
+      state.conversation.messages.every((m) => m.state === "failed")
+    )
+  })
+  assert.equal(f.provider.responses.length, 1)
+  assert.equal(f.provider.transcriptions.length, 1)
+  assert.ok(f.provider.responses[0].closeCalls > 0)
+  assert.ok(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).tracks.every(
+      (s) => s === "ended"
+    )
+  )
+  const failed = (
+    await f.api.request(
+      "GET",
+      `/v1/conversations/${f.conversation.id}/messages`
+    )
+  ).json().items
+  assert.ok(
+    failed.every(
+      (m) => m.state === "failed" && m.failureCode === "provider_error"
+    )
+  )
+  await page.reload()
+  await page.waitForFunction(
+    () => globalThis.serviceFixture?.store.snapshot().phase === "live"
+  )
+  assert.deepEqual(
+    await page.evaluate(
+      () => globalThis.serviceFixture.store.snapshot().conversation.messages
+    ),
+    failed
+  )
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Retry response", exact: true })
+      .count(),
+    0
+  )
+  await page
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("Text after the failed voice activity")
+  await page.getByRole("button", { name: "Send message", exact: true }).click()
+  await page
+    .getByText("Text remains available after voice.", { exact: true })
+    .waitFor()
+  await page.waitForFunction(
+    () =>
+      globalThis.serviceFixture.store
+        .snapshot()
+        .conversation.messages.filter(
+          (m) => m.modality === "text" && m.state === "completed"
+        ).length === 2
+  )
+  const history = (
+    await f.api.request(
+      "GET",
+      `/v1/conversations/${f.conversation.id}/messages`
+    )
+  ).json().items
+  assert.deepEqual(history.slice(0, 2), failed)
+  assert.equal(new Set(history.map((m) => m.id)).size, 4)
+  assert.equal(f.provider.responses.length, 1)
+  assert.equal(f.provider.transcriptions.length, 1)
+  assert.equal(
+    (await page.evaluate(() => globalThis.syntheticVoice.stats())).requests,
+    0
+  )
 })
 
 test("actual rendered denial, interruption, reload and account selection never restart or replay microphone", async (t) => {
