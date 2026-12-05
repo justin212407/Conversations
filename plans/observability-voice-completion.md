@@ -1,6 +1,7 @@
 ---
 status: in-progress
-depends: [gemini-live, database-transaction-ownership, production-transport-validation]
+depends:
+  [gemini-live, database-transaction-ownership, production-transport-validation]
 specs:
   - specs/behaviors/observability.md
   - specs/architecture.md
