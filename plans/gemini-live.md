@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+pr: 54
 depends: [gemini-voice-acceptance]
 specs:
   - specs/architecture.md
