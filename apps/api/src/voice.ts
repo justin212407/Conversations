@@ -234,7 +234,7 @@ export function createVoiceRelay(options: {
           try {
             await connection.recoverSettlement()
           } catch {
-            diagnostics?.count("voice.end", "failed", "dependency_unavailable")
+            // The connection records each recovery attempt's own outcome.
           }
         }
       })

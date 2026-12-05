@@ -448,6 +448,228 @@ test("voice classification preserves generic dependency/domain failures, primary
   assert.ok(!logs.join("").includes("PRIVATE_DATABASE_ERROR_CANARY"))
 })
 
+test("one failed provider join records one cleanup outcome without a fallback dependency counter", async (t) => {
+  const capture = recordedDiagnostics()
+  const f = await fixture(t, {
+    diagnostics: capture.diagnostics,
+    fake: { closeFailure: true },
+    allowCloseFailure: true,
+  })
+  const c = (await f.create()).id,
+    s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s, {
+    issued: await correlatedTicket(f, c, s, randomUUID().replaceAll("-", "")),
+  })
+  const activity = await x.activity()
+  let settlements = 0
+  const settle = f.store.voice.settle.bind(f.store.voice)
+  f.store.voice.settle = async (...args) => {
+    settlements++
+    return settle(...args)
+  }
+  x.send({ type: "session.stop" })
+  await until(() => x.ws.readyState === WebSocket.CLOSED)
+  await until(() =>
+    capture.logs.some((line) => JSON.parse(line).stage === "voice.end")
+  )
+  const closes = f.provider.responses[0].closeCalls
+  // A failed resource join remains visible; shutdown cannot turn it into a
+  // database-only recovery attempt or repeat provider cleanup.
+  await assert.rejects(f.app.close())
+  assert.equal(settlements, 0)
+  assert.equal(f.provider.responses.length, 1)
+  assert.equal(f.provider.transcriptions.length, 0)
+  assert.equal(f.provider.responses[0].closeCalls, closes)
+  const owner = await f.store.provisionAccount("user_api_alice")
+  assert.equal((await f.store.voice.get(owner.id, c, s)).status, "ending")
+  assert.equal(
+    (await f.store.commands.activeOperation(owner.id, c)).operationId,
+    s
+  )
+  assert.deepEqual(
+    (await f.pool.query("SELECT id,state FROM messages ORDER BY sequence"))
+      .rows,
+    [
+      { id: activity.userMessageId, state: "pending" },
+      { id: activity.assistantMessageId, state: "pending" },
+    ]
+  )
+  const events = (
+    await f.pool.query(
+      "SELECT payload FROM handoffs WHERE type LIKE 'message.%' ORDER BY sequence"
+    )
+  ).rows.map((row) => row.payload)
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["message.created", "message.created"]
+  )
+  const metrics = await capture.diagnostics.registry.metrics()
+  assert.match(metrics, /conversations_active_connections\{service="api"\} 0/)
+  const spans = capture.spans.filter((span) => span.name === "voice.end")
+  const logs = capture.logs
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.stage === "voice.end")
+  assert.equal(spans.length, 1)
+  assert.equal(logs.length, 1)
+  assert.equal(spans[0].attributes.outcome, "failed")
+  assert.equal(spans[0].attributes.failureCode, "provider_error")
+  assert.equal(logs[0].outcome, "failed")
+  assert.equal(logs[0].failureCode, "provider_error")
+  const failedOutcomes = metrics
+    .split("\n")
+    .filter(
+      (line) =>
+        line.startsWith("conversations_operations_total{") &&
+        line.includes('stage="voice.end"') &&
+        line.includes('outcome="failed"')
+    )
+    .map((line) => ({
+      failureCode: line.match(/failure_code="([^"]+)"/)[1],
+      count: Number(line.split(" ").at(-1)),
+    }))
+  assert.deepEqual(failedOutcomes, [
+    { failureCode: "provider_error", count: 1 },
+  ])
+})
+
+test("durable-only settlement recovery counts each recorded cleanup attempt once", async (t) => {
+  const capture = recordedDiagnostics()
+  const f = await fixture(t, { diagnostics: capture.diagnostics })
+  const c = (await f.create()).id,
+    s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s, {
+      issued: await correlatedTicket(f, c, s, randomUUID().replaceAll("-", "")),
+    }),
+    activity = await x.activity()
+  x.pcm(activity)
+  x.send({ type: "activity.end", activityId: activity.activityId })
+  await until(
+    async () =>
+      (
+        await f.pool.query("SELECT state FROM messages WHERE id=$1", [
+          activity.userMessageId,
+        ])
+      ).rows[0].state === "completed"
+  )
+  let available = false,
+    attempts = 0
+  const settle = f.store.voice.settle.bind(f.store.voice)
+  f.store.voice.settle = async (...args) => {
+    attempts++
+    if (!available) throw new Error("PRIVATE_RECOVERY_OUTCOME_CANARY")
+    return settle(...args)
+  }
+  x.send({ type: "session.stop" })
+  await until(
+    () =>
+      capture.logs
+        .map((line) => JSON.parse(line))
+        .filter(
+          (line) => line.stage === "voice.end" && line.outcome === "failed"
+        ).length >= 2
+  )
+  assert.ok(
+    attempts >= 2,
+    "The initial settlement and a background recovery must both fail"
+  )
+  const owner = await f.store.provisionAccount("user_api_alice")
+  assert.equal((await f.store.voice.get(owner.id, c, s)).status, "ending")
+  assert.equal(
+    (await f.store.commands.activeOperation(owner.id, c)).operationId,
+    s
+  )
+  assert.deepEqual(
+    (await f.pool.query("SELECT state FROM messages ORDER BY sequence")).rows,
+    [{ state: "completed" }, { state: "pending" }]
+  )
+  const closes = f.provider.responses[0].closeCalls
+  available = true
+  await until(
+    async () => (await f.store.voice.get(owner.id, c, s)).status === "ended"
+  )
+  assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
+  await f.app.close()
+  assert.equal(f.provider.responses.length, 1)
+  assert.equal(f.provider.transcriptions.length, 1)
+  assert.equal(f.provider.responses[0].closeCalls, closes)
+  assert.deepEqual(
+    (await f.pool.query("SELECT id,state FROM messages ORDER BY sequence"))
+      .rows,
+    [
+      { id: activity.userMessageId, state: "completed" },
+      { id: activity.assistantMessageId, state: "interrupted" },
+    ]
+  )
+  const events = (
+    await f.pool.query(
+      "SELECT payload FROM handoffs WHERE type LIKE 'message.%' ORDER BY sequence"
+    )
+  ).rows.map((row) => row.payload)
+  assert.equal(events.length, 4)
+  assert.deepEqual(
+    events
+      .filter((event) => event.type !== "message.created")
+      .map((event) => [event.type, event.payload.message.id]),
+    [
+      ["message.completed", activity.userMessageId],
+      ["message.interrupted", activity.assistantMessageId],
+    ]
+  )
+  const spans = capture.spans.filter((span) => span.name === "voice.end")
+  const logs = capture.logs
+    .map((line) => JSON.parse(line))
+    .filter((line) => line.stage === "voice.end")
+  assert.equal(spans.length, attempts)
+  assert.equal(logs.length, attempts)
+  assert.ok(
+    spans.filter((span) => span.attributes.outcome === "failed").length >= 2
+  )
+  assert.equal(
+    spans.filter((span) => span.attributes.outcome === "success").length,
+    1
+  )
+  const recorded = new Map()
+  for (const span of spans) {
+    const matches = logs.filter(
+      (line) =>
+        line.spanId === span.spanContext().spanId &&
+        line.traceId === span.spanContext().traceId
+    )
+    assert.equal(matches.length, 1)
+    assert.equal(matches[0].failureCode, span.attributes.failureCode)
+    assert.equal(matches[0].outcome, span.attributes.outcome)
+    const key = span.attributes.outcome + "/" + span.attributes.failureCode
+    recorded.set(key, (recorded.get(key) ?? 0) + 1)
+  }
+  const metrics = await capture.diagnostics.registry.metrics()
+  assert.match(metrics, /conversations_active_connections\{service="api"\} 0/)
+  const serialized =
+    capture.logs.join("") +
+    JSON.stringify(capture.spans.map((span) => span.attributes)) +
+    metrics
+  for (const canary of [
+    "PRIVATE_RECOVERY_OUTCOME_CANARY",
+    f.tokens.alice,
+    x.issued.ticket,
+    x.issued.url,
+  ])
+    assert.ok(!serialized.includes(canary))
+  const counted = metrics
+    .split("\n")
+    .filter(
+      (line) =>
+        line.startsWith("conversations_operations_total{") &&
+        line.includes('stage="voice.end"')
+    )
+    .map((line) => [
+      line.match(/outcome="([^"]+)"/)[1] +
+        "/" +
+        line.match(/failure_code="([^"]+)"/)[1],
+      Number(line.split(" ").at(-1)),
+    ])
+  assert.deepEqual(counted.sort(), [...recorded].sort())
+})
+
 test("playback control failures retain diagnostic dependency/conflict categories without changing product settlement", async (t) => {
   for (const mode of ["storage", "conflict"])
     await t.test(mode, async (t) => {

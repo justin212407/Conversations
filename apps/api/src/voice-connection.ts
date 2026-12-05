@@ -794,11 +794,8 @@ export class VoiceConnection {
     failure?: GenerationFailure
   ) {
     void this.finish(status, failure).catch(() => {
-      this.options.diagnostics?.count(
-        "voice.end",
-        "failed",
-        "dependency_unavailable"
-      )
+      // finish owns its diagnostic outcome; its rejected promise remains
+      // observable to Stop/close without counting the same attempt again.
     })
   }
   private async confirmSettlement(
