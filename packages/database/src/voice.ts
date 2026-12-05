@@ -7,6 +7,7 @@ import {
   voiceSessionSchema,
   voiceActivitySchema,
   type VoiceSession,
+  type RequestCorrelation,
 } from "@conversations/shared"
 import {
   withOwnedConversation,
@@ -158,16 +159,27 @@ export class VoiceSessions {
     )
       throw new ConversationConflict()
   }
-  private async changed(tx: Transaction, session: Session) {
-    await appendEvent(tx, session.conversationId, "voice.session.updated", {
-      session: sessionData(session),
-    })
+  private async changed(
+    tx: Transaction,
+    session: Session,
+    correlation?: RequestCorrelation
+  ) {
+    await appendEvent(
+      tx,
+      session.conversationId,
+      "voice.session.updated",
+      {
+        session: sessionData(session),
+      },
+      correlation
+    )
     return sessionData(session)
   }
   async start(
     accountId: string,
     conversationId: string,
-    clientRequestId: string
+    clientRequestId: string,
+    correlation?: RequestCorrelation
   ) {
     const request = id(clientRequestId),
       hash = digest({ kind: "voice" })
@@ -240,10 +252,16 @@ export class VoiceSessions {
             })
             .returning()
           if (!session) throw new Error("Voice admission failed")
-          await appendEvent(tx, conversation.id, "operation.accepted", {
-            operation: admission(operation),
-          })
-          await this.changed(tx, session)
+          await appendEvent(
+            tx,
+            conversation.id,
+            "operation.accepted",
+            {
+              operation: admission(operation),
+            },
+            correlation
+          )
+          await this.changed(tx, session, correlation)
           return { session: sessionData(session), replayed: false }
         }
       )
@@ -263,7 +281,12 @@ export class VoiceSessions {
       async (_tx, session) => sessionData(session)
     )
   }
-  async claim(accountId: string, conversationId: string, sessionId: string) {
+  async claim(
+    accountId: string,
+    conversationId: string,
+    sessionId: string,
+    correlation?: RequestCorrelation
+  ) {
     return this.scoped(
       accountId,
       conversationId,
@@ -295,7 +318,7 @@ export class VoiceSessions {
           )
           .returning()
         if (!updated || !operation) throw new ConversationConflict()
-        await this.changed(tx, updated)
+        await this.changed(tx, updated, correlation)
         return { session: sessionData(updated), executionToken }
       }
     )
@@ -365,7 +388,8 @@ export class VoiceSessions {
     tx: Transaction,
     session: Session,
     failureCode: GenerationFailure,
-    state: "failed" | "interrupted"
+    state: "failed" | "interrupted",
+    correlation?: RequestCorrelation
   ) {
     const activities = await tx
       .select()
@@ -392,13 +416,19 @@ export class VoiceSessions {
           )
           .returning()
         if (message)
-          await appendEvent(tx, session.conversationId, `message.${state}`, {
-            message: {
-              ...messageData(message),
-              operationId: null,
-              failureCode,
+          await appendEvent(
+            tx,
+            session.conversationId,
+            `message.${state}`,
+            {
+              message: {
+                ...messageData(message),
+                operationId: null,
+                failureCode,
+              },
             },
-          })
+            correlation
+          )
       }
       await tx
         .update(voiceActivities)
@@ -411,7 +441,8 @@ export class VoiceSessions {
     conversationId: string,
     sessionId: string,
     token: string,
-    clientRequestId: string
+    clientRequestId: string,
+    correlation?: RequestCorrelation
   ) {
     const request = id(clientRequestId)
     return this.scoped(
@@ -439,7 +470,13 @@ export class VoiceSessions {
             ),
             replayed: true,
           }
-        await this.interrupt(tx, session, "interrupted", "interrupted")
+        await this.interrupt(
+          tx,
+          session,
+          "interrupted",
+          "interrupted",
+          correlation
+        )
         const context = await completedContext(tx, session.conversationId)
         const [conversation] = await tx
           .select()
@@ -454,22 +491,27 @@ export class VoiceSessions {
         if (!updated) throw new ResourceNotFound()
         const userMessageId = randomUUID(),
           assistantMessageId = randomUUID()
-        await appendMessages(tx, session.conversationId, [
-          {
-            id: userMessageId,
-            role: "user",
-            modality: "voice",
-            content: "",
-            state: "pending",
-          },
-          {
-            id: assistantMessageId,
-            role: "assistant",
-            modality: "voice",
-            content: "",
-            state: "pending",
-          },
-        ])
+        await appendMessages(
+          tx,
+          session.conversationId,
+          [
+            {
+              id: userMessageId,
+              role: "user",
+              modality: "voice",
+              content: "",
+              state: "pending",
+            },
+            {
+              id: assistantMessageId,
+              role: "assistant",
+              modality: "voice",
+              content: "",
+              state: "pending",
+            },
+          ],
+          correlation
+        )
         const [activity] = await tx
           .insert(voiceActivities)
           .values({
@@ -542,7 +584,8 @@ export class VoiceSessions {
   private async completeIfReady(
     tx: Transaction,
     session: Session,
-    activity: Activity
+    activity: Activity,
+    correlation?: RequestCorrelation
   ) {
     if (
       activity.status === "completed" ||
@@ -571,9 +614,15 @@ export class VoiceSessions {
       .where(eq(voiceActivities.id, activity.id))
       .returning()
     if (!updated) throw new ResourceNotFound()
-    await appendEvent(tx, session.conversationId, "message.completed", {
-      message: { ...messageData(assistant), operationId: null },
-    })
+    await appendEvent(
+      tx,
+      session.conversationId,
+      "message.completed",
+      {
+        message: { ...messageData(assistant), operationId: null },
+      },
+      correlation
+    )
     return activityData(updated)
   }
   async commitUser(
@@ -583,7 +632,8 @@ export class VoiceSessions {
     token: string,
     activityId: string,
     receiptId: string,
-    content: string
+    content: string,
+    correlation?: RequestCorrelation
   ) {
     validateContent(content, 64000)
     return this.mutateActivity(
@@ -622,10 +672,16 @@ export class VoiceSessions {
           .where(eq(voiceActivities.id, activity.id))
           .returning()
         if (!message || !updated) throw new ConversationConflict()
-        await appendEvent(tx, session.conversationId, "message.completed", {
-          message: { ...messageData(message), operationId: null },
-        })
-        return this.completeIfReady(tx, session, updated)
+        await appendEvent(
+          tx,
+          session.conversationId,
+          "message.completed",
+          {
+            message: { ...messageData(message), operationId: null },
+          },
+          correlation
+        )
+        return this.completeIfReady(tx, session, updated, correlation)
       }
     )
   }
@@ -637,7 +693,8 @@ export class VoiceSessions {
     token: string,
     activityId: string,
     receiptId: string,
-    proof: VoiceResponseProof
+    proof: VoiceResponseProof,
+    correlation?: RequestCorrelation
   ) {
     validateProof(proof)
     return this.mutateActivity(
@@ -679,7 +736,7 @@ export class VoiceSessions {
           .where(eq(voiceActivities.id, activity.id))
           .returning()
         if (!updated) throw new ResourceNotFound()
-        return this.completeIfReady(tx, session, updated)
+        return this.completeIfReady(tx, session, updated, correlation)
       }
     )
   }
@@ -690,7 +747,8 @@ export class VoiceSessions {
     token: string,
     activityId: string,
     receiptId: string,
-    lastFrame: number
+    lastFrame: number,
+    correlation?: RequestCorrelation
   ) {
     if (!Number.isInteger(lastFrame) || lastFrame < 1 || lastFrame > 0x7fffffff)
       throw new InvalidInput()
@@ -716,7 +774,7 @@ export class VoiceSessions {
           .where(eq(voiceActivities.id, activity.id))
           .returning()
         if (!updated) throw new ResourceNotFound()
-        return this.completeIfReady(tx, session, updated)
+        return this.completeIfReady(tx, session, updated, correlation)
       }
     )
   }
@@ -727,7 +785,8 @@ export class VoiceSessions {
     token: string,
     activityId: string,
     receiptId: string,
-    failure: GenerationFailure
+    failure: GenerationFailure,
+    correlation?: RequestCorrelation
   ) {
     const parsed = generationFailureSchema.safeParse(failure)
     if (!parsed.success) throw new InvalidInput()
@@ -746,7 +805,8 @@ export class VoiceSessions {
           parsed.data,
           parsed.data === "interrupted" || parsed.data === "expired"
             ? "interrupted"
-            : "failed"
+            : "failed",
+          correlation
         )
         const [updated] = await tx
           .select()
@@ -761,14 +821,16 @@ export class VoiceSessions {
     tx: Transaction,
     session: Session,
     status: "ended" | "failed" | "interrupted",
-    failureCode: GenerationFailure | null
+    failureCode: GenerationFailure | null,
+    correlation?: RequestCorrelation
   ) {
     if (terminal(session.status)) return sessionData(session)
     await this.interrupt(
       tx,
       session,
       failureCode ?? "interrupted",
-      status === "failed" ? "failed" : "interrupted"
+      status === "failed" ? "failed" : "interrupted",
+      correlation
     )
     const [updated] = await tx
       .update(voiceSessions)
@@ -790,14 +852,16 @@ export class VoiceSessions {
       tx,
       session.conversationId,
       `operation.${operationStatus}`,
-      { operation: admission(operation) }
+      { operation: admission(operation) },
+      correlation
     )
-    return this.changed(tx, updated)
+    return this.changed(tx, updated, correlation)
   }
   async requestEnd(
     accountId: string,
     conversationId: string,
-    sessionId: string
+    sessionId: string,
+    correlation?: RequestCorrelation
   ) {
     return this.scoped(
       accountId,
@@ -810,10 +874,10 @@ export class VoiceSessions {
           session.expiresAt <= now ||
           (session.status === "starting" && session.joinExpiresAt <= now)
         )
-          return this.finish(tx, session, "interrupted", "expired")
+          return this.finish(tx, session, "interrupted", "expired", correlation)
         // A session never claimed cannot own audio/provider resources; claim shares this lock.
         if (session.status === "starting" && !session.ownerToken)
-          return this.finish(tx, session, "ended", null)
+          return this.finish(tx, session, "ended", null, correlation)
         if (session.status === "ending") return sessionData(session)
         const [updated] = await tx
           .update(voiceSessions)
@@ -821,7 +885,7 @@ export class VoiceSessions {
           .where(eq(voiceSessions.id, session.id))
           .returning()
         if (!updated) throw new ResourceNotFound()
-        return this.changed(tx, updated)
+        return this.changed(tx, updated, correlation)
       }
     )
   }
@@ -834,7 +898,8 @@ export class VoiceSessions {
     result: {
       status: "ended" | "failed" | "interrupted"
       failureCode?: GenerationFailure
-    }
+    },
+    correlation?: RequestCorrelation
   ) {
     if (
       !result ||
@@ -866,17 +931,18 @@ export class VoiceSessions {
         }
         // A lease-expired owner can only confirm honest interruption recovery.
         if (session.expiresAt <= (await clock(tx)))
-          return this.finish(tx, session, "interrupted", "expired")
+          return this.finish(tx, session, "interrupted", "expired", correlation)
         return this.finish(
           tx,
           session,
           result.status,
-          result.failureCode ?? null
+          result.failureCode ?? null,
+          correlation
         )
       }
     )
   }
-  async recoverExpired(limit = 20) {
+  async recoverExpired(limit = 20, correlation?: RequestCorrelation) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
       throw new InvalidInput()
     const candidates = await this.db
@@ -909,7 +975,13 @@ export class VoiceSessions {
             (session.expiresAt <= now ||
               (session.status === "starting" && session.joinExpiresAt <= now))
           ) {
-            await this.finish(tx, session, "interrupted", "expired")
+            await this.finish(
+              tx,
+              session,
+              "interrupted",
+              "expired",
+              correlation
+            )
             recovered++
           }
         }

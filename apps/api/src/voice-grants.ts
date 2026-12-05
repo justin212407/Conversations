@@ -6,6 +6,8 @@ import {
   VOICE_LIMITS,
   uuidSchema,
   voiceSessionSchema,
+  requestCorrelationSchema,
+  type RequestCorrelation,
 } from "@conversations/shared"
 import {
   authenticateSession,
@@ -21,6 +23,18 @@ export interface VoiceGrant {
   authorization: string
   expiresAt: number
   ticketExpiresAt: number
+  correlation?: RequestCorrelation
+}
+function diagnosticContext(value: unknown): RequestCorrelation | undefined {
+  const parsed = requestCorrelationSchema.safeParse(value)
+  if (!parsed.success || !uuidSchema.safeParse(parsed.data.requestId).success)
+    return undefined
+  return {
+    requestId: parsed.data.requestId,
+    ...(parsed.data.traceparent
+      ? { traceparent: parsed.data.traceparent }
+      : {}),
+  }
 }
 
 export function createVoiceGrants(options: {
@@ -66,7 +80,8 @@ export function createVoiceGrants(options: {
       conversationId: string,
       sessionId: string,
       origin: string | undefined,
-      authorization: string | undefined
+      authorization: string | undefined,
+      correlation?: RequestCorrelation
     ) {
       if (!originAllowed(origin)) throw new AuthenticationError()
       const verified = await authenticateSession(authorization, options.auth)
@@ -89,6 +104,7 @@ export function createVoiceGrants(options: {
       if (session.status !== "starting" || ticketExpiresAt <= Date.now())
         throw new AuthenticationError()
       const ticket = randomBytes(32).toString("base64url")
+      const context = diagnosticContext(correlation)
       const grant: VoiceGrant = {
         accountId: account.id,
         conversationId: session.conversationId,
@@ -97,6 +113,7 @@ export function createVoiceGrants(options: {
         authorization: authorization!,
         expiresAt,
         ticketExpiresAt,
+        ...(context ? { correlation: context } : {}),
       }
       const stored = await options.redis.set(
         key(ticket),
@@ -126,7 +143,10 @@ export function createVoiceGrants(options: {
         const value = JSON.parse(encoded ?? "null")
         if (
           !value ||
-          Object.keys(value).sort().join() !==
+          Object.keys(value)
+            .filter((key) => key !== "correlation")
+            .sort()
+            .join() !==
             "accountId,authorization,conversationId,expiresAt,origin,sessionId,ticketExpiresAt" ||
           ![value.accountId, value.conversationId, value.sessionId].every(
             (id) => uuidSchema.safeParse(id).success
@@ -141,7 +161,11 @@ export function createVoiceGrants(options: {
           value.origin !== origin
         )
           throw new Error()
-        grant = value
+        const context = diagnosticContext(value.correlation)
+        grant = {
+          ...value,
+          correlation: context,
+        }
       } catch {
         throw new AuthenticationError()
       }

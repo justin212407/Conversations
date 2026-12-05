@@ -94,7 +94,8 @@ export async function appendMessages(
     modality: Message["modality"]
     content: string
     state: Message["state"]
-  }>
+  }>,
+  correlation?: RequestCorrelation
 ) {
   const [counter] = await tx
     .update(conversations)
@@ -124,7 +125,8 @@ export async function appendMessages(
       tx,
       message.conversationId,
       message.state === "completed" ? "message.completed" : "message.created",
-      { message: messageData(message) }
+      { message: messageData(message) },
+      correlation
     )
   return rows
 }

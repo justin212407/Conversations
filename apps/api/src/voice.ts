@@ -7,7 +7,11 @@ import {
   type ConversationStore,
 } from "@conversations/database"
 import type { Diagnostics, VoiceConfig } from "@conversations/service-runtime"
-import { VOICE_LIMITS, type VoiceSession } from "@conversations/shared"
+import {
+  VOICE_LIMITS,
+  type VoiceSession,
+  type RequestCorrelation,
+} from "@conversations/shared"
 import type { VoiceProvider } from "@conversations/voice-provider"
 import type { AuthConfig } from "./auth.js"
 import { createVoiceGrants, type VoiceGrant } from "./voice-grants.js"
@@ -111,7 +115,8 @@ export function createVoiceRelay(options: {
         const claimed = await store.voice.claim(
           grant.accountId,
           grant.conversationId,
-          grant.sessionId
+          grant.sessionId,
+          grant.correlation
         )
         token = claimed.executionToken
         if (stopping || disconnected || socket.destroyed) return
@@ -161,15 +166,21 @@ export function createVoiceRelay(options: {
             grant.sessionId,
           ] as const
           const executionToken = token
+          const correlation = grant.correlation
           // Only a joined, never-handed-off claim is eligible for persistence
           // retries. Unjoined sockets are never released by a map/clock check.
           job.settle = async () => {
-            const state = await store.voice.requestEnd(...owner)
+            const state = await store.voice.requestEnd(...owner, correlation)
             try {
-              await store.voice.settle(...owner, executionToken, {
-                status: "interrupted",
-                failureCode: "interrupted",
-              })
+              await store.voice.settle(
+                ...owner,
+                executionToken,
+                {
+                  status: "interrupted",
+                  failureCode: "interrupted",
+                },
+                correlation
+              )
             } catch (error) {
               if (
                 !(error instanceof ConversationConflict) ||
@@ -178,10 +189,15 @@ export function createVoiceRelay(options: {
                 throw error
               // The expiry sweep may already have committed an immutable result.
               // Confirm it with this claim's original token before releasing it.
-              await store.voice.settle(...owner, executionToken, {
-                status: state.status as "ended" | "failed" | "interrupted",
-                failureCode: state.failureCode ?? undefined,
-              })
+              await store.voice.settle(
+                ...owner,
+                executionToken,
+                {
+                  status: state.status as "ended" | "failed" | "interrupted",
+                  failureCode: state.failureCode ?? undefined,
+                },
+                correlation
+              )
             }
           }
           await job.settle()
@@ -234,10 +250,20 @@ export function createVoiceRelay(options: {
       })
   }
   return {
-    async start(accountId: string, conversationId: string, requestId: string) {
+    async start(
+      accountId: string,
+      conversationId: string,
+      requestId: string,
+      correlation?: RequestCorrelation
+    ) {
       available()
       await redis.ping()
-      return store.voice.start(accountId, conversationId, requestId)
+      return store.voice.start(
+        accountId,
+        conversationId,
+        requestId,
+        correlation
+      )
     },
     status(accountId: string, conversationId: string, sessionId: string) {
       return store.voice.get(accountId, conversationId, sessionId)
@@ -247,7 +273,8 @@ export function createVoiceRelay(options: {
       conversationId: string,
       sessionId: string,
       origin: string | undefined,
-      authorization: string | undefined
+      authorization: string | undefined,
+      correlation?: RequestCorrelation
     ) {
       const usable = available()
       return usable.grants.issue(
@@ -255,18 +282,21 @@ export function createVoiceRelay(options: {
         conversationId,
         sessionId,
         origin,
-        authorization
+        authorization,
+        correlation
       )
     },
     async end(
       accountId: string,
       conversationId: string,
-      sessionId: string
+      sessionId: string,
+      correlation?: RequestCorrelation
     ): Promise<VoiceSession> {
       const session = await store.voice.requestEnd(
         accountId,
         conversationId,
-        sessionId
+        sessionId,
+        correlation
       )
       if (session.status === "ending")
         await connections.get(session.sessionId)?.finish("ended")

@@ -1,4 +1,5 @@
 import {
+  eventDiagnosticFields,
   type Diagnostics,
   type DiagnosticSpan,
 } from "@conversations/service-runtime"
@@ -198,11 +199,7 @@ export async function relayConversationEvents(
     if (options.diagnostics)
       await options.diagnostics.run(
         "event.publish",
-        {
-          requestId: event.correlation?.requestId,
-          eventId: event.eventId,
-          conversationId: event.conversationId,
-        },
+        eventDiagnosticFields(event),
         publish,
         event.correlation
       )
