@@ -220,43 +220,63 @@ test("actual audio pipeline saves user before assistant and requires trusted fin
   connection.pcm(a)
   connection.send({ type: "activity.end", activityId: a.activityId })
   await until(() => f.provider.transcriptions.length === 1)
-  const response = f.provider.responses[0]
+  const response = f.provider.responses[0],
+    firstPcm = Buffer.alloc(4800, 3)
+  response.opts.onOutput({ type: "audio", frame: 1, pcm: firstPcm })
+  firstPcm.fill(9) // A provider cannot mutate audio retained behind the user gate.
+  response.opts.onOutput({ type: "transcript", content: "Earlier caption" })
   response.opts.onOutput({
     type: "audio",
-    frame: 1,
-    pcm: Buffer.alloc(4800, 3),
+    frame: 2,
+    pcm: Buffer.alloc(4800, 4),
   })
-  await until(() =>
-    connection.frames.some(
-      (x) => x.type === "activity.state" && x.state === "speaking"
+  response.opts.onOutput({ type: "transcript", content: "First reply" })
+  response.result.resolve({ transcript: "First reply", finalFrame: 2 })
+  await until(
+    async () =>
+      (
+        await f.pool.query(
+          "SELECT final_frame FROM voice_activities WHERE id=$1",
+          [a.activityId]
+        )
+      ).rows[0]?.final_frame === 2
+  )
+  assert.equal(connection.audio.length, 0)
+  assert.ok(
+    !connection.frames.some(
+      (x) => x.type === "output.caption" || x.type === "response.end"
     )
   )
-  assert.ok(!connection.frames.some((x) => x.type === "response.end"))
-  assert.ok((await messages(f, c)).every((m) => m.state === "pending"))
-  response.opts.onOutput({ type: "transcript", content: "First reply" })
-  response.result.resolve({ transcript: "First reply", finalFrame: 1 })
-  await until(() => connection.frames.some((x) => x.type === "response.end"))
   assert.equal(
-    connection.frames.filter(
-      (x) => x.type === "activity.state" && x.state === "speaking"
-    ).length,
-    2
+    connection.frames.filter((x) => x.type === "activity.state").at(-1)?.state,
+    "transcribing"
   )
-  assert.equal(connection.audio.length, 1)
   assert.ok((await messages(f, c)).every((m) => m.state === "pending"))
+  f.provider.transcriptions[0].job.resolve("Equal utterance")
+  await until(() => connection.frames.some((x) => x.type === "response.end"))
+  assert.deepEqual(
+    connection.audio.map((frame) => [frame.sequence, frame.pcm[0]]),
+    [
+      [1, 3],
+      [2, 4],
+    ]
+  )
+  assert.deepEqual(
+    connection.frames
+      .filter((x) => x.type === "output.caption")
+      .map((x) => x.content),
+    ["First reply"]
+  )
+  assert.deepEqual(
+    (await messages(f, c)).map((m) => m.state),
+    ["completed", "pending"]
+  )
   connection.send({
     type: "playback.finished",
     sessionId: s,
     activityId: a.activityId,
-    lastFrame: 1,
+    lastFrame: 2,
   })
-  await until(
-    () =>
-      connection.frames.filter((x) => x.type === "activity.state").at(-1)
-        ?.state === "transcribing"
-  )
-  assert.ok((await messages(f, c)).every((m) => m.state === "pending"))
-  f.provider.transcriptions[0].job.resolve("Equal utterance")
   await until(async () =>
     (await messages(f, c)).every((m) => m.state === "completed")
   )
@@ -279,7 +299,7 @@ test("actual audio pipeline saves user before assistant and requires trusted fin
     type: "playback.finished",
     sessionId: s,
     activityId: a.activityId,
-    lastFrame: 1,
+    lastFrame: 2,
   })
   const b = await connection.activity()
   assert.deepEqual(
