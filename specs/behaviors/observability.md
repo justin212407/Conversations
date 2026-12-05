@@ -24,6 +24,16 @@ The active admission context is persisted in the existing validated job correlat
 
 Provisional publication/delivery instrumentation is bounded to the generation/connection lifecycle or aggregate counts. Durable event sequences and provisional revisions retain their existing meaning. Telemetry does not promise exactly-once span delivery or capture browser rendering/receipt acknowledgements.
 
+## Gemini voice diagnostics
+
+The merged Gemini lifecycle has the same causal and privacy guarantees as text. After an authenticated audio-ticket request, its server-issued diagnostic context follows private ticket redemption into bounded voice activity/provider, authoritative transcription, durable finalization and the corresponding outbox publication/realtime delivery. Where a later request or recovery begins a new trace, stable internal conversation/operation/message identities provide an honest link; do not invent a causal parent or imply that separate HTTP requests automatically share one trace. The existing voice session/operation identity contract is preserved.
+
+Each activity records a bounded lifecycle and fixed success/failure categories, including provider setup, transcription, genuine interruption, quota/provider unavailability, exact playback acknowledgement and cleanup. Relevant logs/spans carry allowlisted applicable identities; metric labels remain closed stage/outcome/failure categories. No per-frame/token logging, dynamic metric identities, transcript/audio, grant/ticket/authorization, provider handles, URLs, arbitrary headers, baggage or raw exception values enter telemetry. Instrumentation does not change finality, trigger a model retry, replay a mutation or create a second message-write path.
+
+Only validated diagnostic context is carried privately or in the existing optional versioned event correlation field. It never becomes an authorization input or a public capability. Existing tickets without optional diagnostic context remain usable under their original expiry/ownership checks. Disabled, throwing or unavailable diagnostic sinks/exporters preserve the original domain result and bounded cancellation/shutdown; instrumentation cannot strand a voice lease, audio resource or connection gauge.
+
+Credential-free real-service verification checks trace relationships and identities across audio-ticket request, voice work and durable event delivery, with a representative success, provider/transcription failure and interruption. Assert the actual completed/interrupted rows, one completion publication per message, unchanged provider execution counts, zero retained connections and absence of secret/content canaries from serialized logs, span attributes and metrics. This local proof and its investigation runbook do not establish production TLS, deployed private networking or live-provider hearing; those remain separately recorded evidence.
+
 ## Metrics
 
 Each process owns an isolated Prometheus registry. Metrics report HTTP request count/duration/status class, job publication/execution outcomes and duration, generation/provider outcomes and duration, event publication/delivery outcomes, active sockets, subscription/reconciliation-related activity, and socket closures/recovery causes. Durations use seconds. Active gauges return to zero after cleanup.
