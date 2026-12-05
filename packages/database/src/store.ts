@@ -3,15 +3,20 @@ import {
   type RequestCorrelation,
 } from "@conversations/shared"
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm"
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres"
+import { ApplicationDatabase } from "./database.js"
 import type { Pool } from "pg"
 import * as schema from "./schema.js"
-import { withOwnedConversation } from "./access.js"
+import {
+  withOwnedConversation,
+  type Database,
+  type Transaction,
+} from "./access.js"
 import {
   ConversationCommands,
   appendMessages as insertMessages,
 } from "./commands.js"
 import { ConversationHistory } from "./history.js"
+import { VoiceSessions } from "./voice.js"
 import { DurableHandoff } from "./handoff.js"
 import { appendEvent, messageData } from "./events.js"
 import {
@@ -23,8 +28,6 @@ import {
 } from "./errors.js"
 export { ResourceNotFound, ConversationConflict } from "./errors.js"
 
-type Database = NodePgDatabase<typeof schema>
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
 export type Account = typeof schema.accounts.$inferSelect
 export type Conversation = typeof schema.conversations.$inferSelect
 export type Message = typeof schema.messages.$inferSelect
@@ -36,11 +39,13 @@ export type NewMessage = Pick<
 /** All public data methods scope resources to an internal, authenticated account. */
 export class ConversationStore {
   private readonly db: Database
+  readonly voice: VoiceSessions
   readonly commands: ConversationCommands
   readonly history: ConversationHistory
   readonly handoff: DurableHandoff
   constructor(pool: Pool) {
-    this.db = drizzle(pool, { schema })
+    this.db = new ApplicationDatabase(pool)
+    this.voice = new VoiceSessions(this.db)
     this.commands = new ConversationCommands(this.db)
     this.history = new ConversationHistory(this.db)
     this.handoff = new DurableHandoff(this.db)
@@ -262,6 +267,18 @@ export class ConversationStore {
   ): Promise<Message> {
     if (!isUuid(messageId)) throw new ResourceNotFound()
     return this.withConversation(accountId, conversationId, async (tx) => {
+      const voiceOwner = await tx
+        .select({ id: schema.operations.id })
+        .from(schema.operations)
+        .where(
+          and(
+            eq(schema.operations.conversationId, conversationId),
+            eq(schema.operations.kind, "voice"),
+            inArray(schema.operations.status, ["pending", "running"])
+          )
+        )
+        .limit(1)
+      if (voiceOwner.length) throw new ConversationConflict()
       const managed = await tx
         .select({ id: schema.operations.id })
         .from(schema.operations)
@@ -271,6 +288,19 @@ export class ConversationStore {
             or(
               eq(schema.operations.inputMessageId, messageId),
               eq(schema.operations.assistantMessageId, messageId)
+            )
+          )
+        )
+        .limit(1)
+      const voiceManaged = await tx
+        .select({ id: schema.voiceActivities.id })
+        .from(schema.voiceActivities)
+        .where(
+          and(
+            eq(schema.voiceActivities.conversationId, conversationId),
+            or(
+              eq(schema.voiceActivities.userMessageId, messageId),
+              eq(schema.voiceActivities.assistantMessageId, messageId)
             )
           )
         )
@@ -285,7 +315,8 @@ export class ConversationStore {
           )
         )
         .limit(1)
-      if (managed.length || finalized.length) throw new ConversationConflict()
+      if (managed.length || finalized.length || voiceManaged.length)
+        throw new ConversationConflict()
       const [message] = await tx
         .update(schema.messages)
         .set({

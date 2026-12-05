@@ -30,6 +30,7 @@ function Screen({
 }) {
   const { store, state } = useWorkspace()
   const [path, setPath] = useState(location.pathname)
+  const [visible, setVisible] = useState(true)
   useEffect(() => {
     const update = () => setPath(location.pathname)
     window.addEventListener("popstate", update)
@@ -46,6 +47,7 @@ function Screen({
       documentId,
       displayed: () => displayedMessages(store.snapshot()),
       diagnostics: verifyBrowserDiagnostics,
+      showWorkspace: setVisible,
     }
   }, [store, identity, refresh])
   return (
@@ -59,13 +61,15 @@ function Screen({
         identity={<span>Test identity input</span>}
       />
       <main className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
-        <WorkspaceScreen
-          state={state}
-          store={store}
-          navigate={(id) =>
-            navigate(id ? "/conversations/" + id : "/conversations")
-          }
-        />
+        {visible && (
+          <WorkspaceScreen
+            state={state}
+            store={store}
+            navigate={(id) =>
+              navigate(id ? "/conversations/" + id : "/conversations")
+            }
+          />
+        )}
       </main>
     </SidebarProvider>
   )
@@ -109,6 +113,7 @@ declare global {
       documentId: string
       displayed: () => ReturnType<typeof displayedMessages>
       diagnostics: typeof verifyBrowserDiagnostics
+      showWorkspace: (visible: boolean) => void
     }
   }
 }

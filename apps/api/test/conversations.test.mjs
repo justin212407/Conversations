@@ -560,3 +560,50 @@ test("router decoding and malformed preflight errors use safe JSON without query
     0
   )
 })
+
+test("owned voice-active snapshots expose safe operation kind and nullable text pointers without advertising voice routes", async (t) => {
+  const api = await createConversationApi(t),
+    c = await api.create("Voice projection")
+  const account = await api.store.provisionAccount("user_api_alice")
+  const { session } = await api.store.voice.start(
+    account.id,
+    c.id,
+    randomUUID()
+  )
+  for (const suffix of ["", "/snapshot"]) {
+    const response = await api.request(
+      "GET",
+      "/v1/conversations/" + c.id + suffix
+    )
+    assert.equal(response.statusCode, 200)
+    const active = response.json().activeOperation
+    assert.equal(active.operationId, session.sessionId)
+    assert.equal(active.kind, "voice")
+    assert.equal(active.userMessageId, null)
+    assert.equal(active.assistantMessageId, null)
+    assert.equal("ownerToken" in active, false)
+  }
+  const denied = await api.request(
+    "GET",
+    "/v1/conversations/" + c.id + "/snapshot",
+    undefined,
+    "bob"
+  )
+  assert.equal(denied.statusCode, 404)
+  const document = (
+    await api.request("GET", "/openapi.json", undefined, null)
+  ).json()
+  assert.deepEqual(document.components.schemas.Admission.properties.kind.enum, [
+    "text",
+    "voice",
+  ])
+  assert.equal(
+    document.components.schemas.Admission.properties.userMessageId.anyOf[1]
+      .type,
+    "null"
+  )
+  assert.equal(
+    Object.keys(document.paths).some((path) => path.includes("voice-sessions")),
+    false
+  )
+})

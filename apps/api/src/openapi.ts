@@ -49,6 +49,7 @@ const schemaExamples: Record<string, unknown> = {
     nextCursor: null,
   },
   Admission: {
+    kind: "text",
     operationId: "a0000000-0000-4000-8000-000000000002",
     conversationId: exampleId,
     userMessageId: "a0000000-0000-4000-8000-000000000003",
@@ -582,8 +583,9 @@ export const openapi = {
         {
           operationId: uuid,
           conversationId: uuid,
-          userMessageId: uuid,
-          assistantMessageId: uuid,
+          kind: { type: "string", enum: ["text", "voice"] },
+          userMessageId: { anyOf: [uuid, { type: "null" }] },
+          assistantMessageId: { anyOf: [uuid, { type: "null" }] },
           status: {
             type: "string",
             enum: ["pending", "running", "completed", "failed", "interrupted"],
