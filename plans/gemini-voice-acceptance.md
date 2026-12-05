@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+pr: 51
 depends: [gemini-voice-workspace]
 specs:
   - specs/behaviors/gemini-voice.md
@@ -28,16 +29,28 @@ All remaining #40 acceptance across exact source, authentication/audio, trusted 
 
 ## Validation
 
-- [ ] Appropriate automated/store/provider/browser/service/security checks pass at the final source with source/platform/evidence boundaries explicit.
-- [ ] Actual free-project application microphone/audio, PostgreSQL identities/outbox/reload/new-session full context are verified using the isolated synthetic conversation, with original #40 criteria reconciled and #44/#45 still gated until verified merge and issue closure (deferred from [gemini-voice-relay](gemini-voice-relay.md) and [gemini-voice-workspace](gemini-voice-workspace.md)).
-- [ ] Interrupt/late work/denial/failure/cleanup and usable text afterward are verified without paid fallback or fabricated hearing/finality claims.
-- [ ] Independent exact-source and separate-model reviews clear the implementation; all original #40 acceptance is reconciled only after verified merge.
+- [x] Appropriate automated/store/provider/browser/service/security checks pass at the final source with source/platform/evidence boundaries explicit.
+- [x] Actual free-project application microphone/audio, PostgreSQL identities/outbox/reload/new-session full context are verified using the isolated synthetic conversation, with original #40 criteria reconciled and #44/#45 still gated until verified merge and issue closure (deferred from [gemini-voice-relay](gemini-voice-relay.md) and [gemini-voice-workspace](gemini-voice-workspace.md)).
+- [x] Interrupt/late work/denial/failure/cleanup and usable text afterward are verified without paid fallback or fabricated hearing/finality claims.
+- [x] Independent exact-source and separate-model reviews clear the implementation; all original #40 acceptance is reconciled only after verified merge.
 
 ## Risks / unknowns
 
 Free quota/account access and representative microphone/playback verification may require operator interaction. No absence authorizes paid inference or auth bypass. Hosted billing lock is a documented waiver, never passing CI. Deployment is not inferred from local success.
 
 ## Notes
+
+Local acceptance completed on 2026-12-06 at functional `e175d3faa64ed5f1d77b9cc052d953b2b4ac75da`. The [current acceptance matrix](../docs/gemini-voice-acceptance.md) supersedes the historical pending checkpoints below. Final closeout changes documentation only. Functional Spec/Standards reviews and actual separate free Glyph review approve that exact implementation; the parent obtains final documentation-head review and performs a normal merge before checking #40 or releasing the draft blockers. This plan does not claim an already-performed merge or completion of #24/#25/#26.
+
+The owner explicitly reports flawless physical setup/reply, Stop, reload/list/reopen and new-session recall. PostgreSQL has four completed voice messages, two sessions, context cutoffs 0/2 and exact 10/10 and 28/28 acknowledgements. Each message has one published completion and all 22 events are contiguous/delivered. No microphone recording. Separate generated-input real-Google checks preserve the user before playback and after Stop at about half a second after native drain; provider failure remains honestly failed and explicit text recovery works. Actual browser permission denial creates no voice admission and text then completes. A generated-input real-provider barge-in clears scheduled playback, preserves the completed user, leaves the cut assistant interrupted and completes a separate activity with exact 226/226 acknowledgement. Permission and temporary input/observer hooks are restored; production output context closes and input tracks end.
+
+Current functional checks pass 77 API tests (18 focused gate cases), seven service builds, API types/strict lint/formatting and twelve exact-source Linux browser integrations. Earlier unchanged provider/web/service/security receipts keep their own source pins. The current functional hosted run is account-billing-locked with zero executed steps; the existing owner waiver is distinct from a CI pass. Embedded full-flow media is explicitly synthetic-provider UI evidence and was read back before temporary local files were deleted.
+
+A separate existing shared transaction defect was exposed during negative-case preparation: failed BEGIN acknowledgement leaks a Drizzle pool checkout, eventually making the API unavailable. A real-store/fresh-database regression reproduces it in under a second. Local API recovery preserved history; no permanent fix or graceful join is claimed. Issue #52 owns its implementation after this stage merges and before broader #25/Slice 1 fault-recovery closeout. It does not authorize reclassifying an interrupted voice tail or marking the entire slice complete.
+
+### Historical implementation checkpoints
+
+The following paragraphs retain earlier observations and source pins; their pending live/review statements are superseded by the verified closeout above. Failed receipts remain distinct from later passes.
 
 Absorbs the contract stage's actual integrated voice verification, source/evidence privacy and all original #40 acceptance. Existing completed text and probe plans remain frozen.
 
@@ -60,6 +73,8 @@ A later physical test heard short Ready/Blue pine replies, then spoke again or s
 Before implementation, the voice behavior specification now requires authoritative user persistence before any response audio/caption release. Keep Live generation concurrent but retain only bounded transient output until commit; release in order and emit response-end/start its acknowledgement deadline only after release is valid. Failure/new speech/Stop clears retained output and preserves existing epoch fences. No browser-generated transcript authority, relaxed finality, automatic retries, hidden recording or user-history rewrites. Add delayed-ASR/early-Live and Stop/new-speech/failure regressions at the real service seam, then verify the complete affected suites and review exact new source. Physical acceptance and closeout remain pending.
 
 ## Follow-ups
+
+- Issue [#52](https://github.com/justin212407/Conversations/issues/52) — own transaction checkout across failed BEGIN/COMMIT/ROLLBACK and verify pool recovery before broader #25/Slice 1 closeout; implement only after this stage merges.
 
 - Issue [#24](https://github.com/justin212407/Conversations/issues/24) — reassess blocked draft PR #44 after #40, retaining production security requirements.
 - Issue [#25](https://github.com/justin212407/Conversations/issues/25) — reassess blocked draft PR #45 after #40 for remaining combined acceptance.
