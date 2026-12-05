@@ -56,4 +56,6 @@ This PR changes documentation only and invokes no provider, authentication flow,
 
 ## Follow-ups
 
-Final deployed security/observability, combined lifecycle and release/cutover evidence remain #24/#25/#26. Later product slices remain out of scope.
+- Issue [#24](https://github.com/justin212407/Conversations/issues/24) — reconcile remaining voice diagnostics/security evidence; retain actual deployed security acceptance with #26.
+- Issue [#25](https://github.com/justin212407/Conversations/issues/25) — reconcile the complete voice/text lifecycle, shared transaction recovery and current hosted execution status.
+- Issue [#26](https://github.com/justin212407/Conversations/issues/26) — complete the explicitly deferred production deployment, cutover and operational evidence. Later product slices remain out of scope.
