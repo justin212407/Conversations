@@ -28,8 +28,8 @@ Fix the shared store's checked-out-client leak when transaction start fails. Pre
 
 ## Validation
 
-- [ ] A repository regression is observed red before the correction and green afterward at the actual store/pool boundary, with a following query succeeding and no abandoned transaction/client.
-- [ ] BEGIN, callback, commit and rollback failures preserve the primary failure, release/discard exactly once, never rerun mutations and retain healthy reuse/nested behavior.
+- [x] A repository regression is observed red before the correction and green afterward at the actual store/pool boundary, with a following query succeeding and no abandoned transaction/client.
+- [x] BEGIN, callback, commit and rollback failures preserve the primary failure, release/discard exactly once, never rerun mutations and retain healthy reuse/nested behavior.
 - [ ] Appropriate database/API/service/browser checks and fixed-error/privacy contracts pass with unchanged schema/domain/dependencies and source/platform evidence stated accurately.
 - [ ] Independent Spec/Standards and actual separate-model review approve the source; PR media/local-only records and normal merge/issue reconciliation are verified.
 
@@ -40,6 +40,12 @@ A commit acknowledgement can fail after PostgreSQL committed. Neither automatic 
 ## Notes
 
 The installed Drizzle helper awaited BEGIN before its try/finally client-release block. During voice closeout, five clients were idle in transaction at BEGIN and the API returned 503 while PostgreSQL and the worker stayed healthy. A private deterministic actual-store reproduction takes under a second and proves the ownership bug with pool total=1/idle=0 and failed subsequent acquisition. It does not identify the original historical trigger. Task-owned API recovery preserved all completed voice history. #40 is already complete; this is the separate shared-store defect tracked in #52, required before broader #25/Slice 1 fault-recovery acceptance.
+
+Implementation verification on 2026-12-06 used the task-owned PostgreSQL/Redis fixtures at ports 55445/56445 and fresh UUID databases only. Before behavior edits, the repository's actual-store lost-BEGIN-ack regression rejected the following SELECT with acquisition timeout (0.48-second runner); the expanded pre-fix lifecycle suite had six failures. The corrected lifecycle suite passes all 14 cases, including rollback rejection/lost acknowledgement, uncertain commit before/after delivery with successful/failed cleanup, arbitrary primary thrown values, PostgreSQL answering COMMIT with ROLLBACK, one-lease savepoint recovery, poisoned nested controls, transaction options, healthy reuse and acquisition failure. Each recovery checks next acquisition, schema readiness, release counts and absence of abandoned transactions. Store commit cases check conversation/outbox counts against zero or one actual committed mutation.
+
+The application-owned typed database subclass handles transaction controls and lease release; the existing schema, public component constructor types, account/conversation locks and domain mutation code are preserved. No dependency/prototype patch, migration or callback retry is used. Its nested transaction subclass shares the lease and preserves the callback failure when savepoint rollback also fails.
+
+Own frozen dependencies installed successfully offline with Node 22.23.5 / pnpm 10.4.1 and scripts disabled. The initial spec-format attempt before installation failed resolving the Tailwind Prettier plugin; the corrected post-install format/check passes for the spec, plan and changed source/tests. Local service build/typecheck/lint and all service test packages pass (Node runner totals: shared 7, database 37, runtime 105, realtime 18, worker 12, provider 85, API 77). Process smoke passes API/worker/realtime readiness, queue execution, signed socket/checkpoint recovery, dependency/schema failure recovery and clean shutdown. Smoke requires explicit task `REDIS_URL` as well as test fixture overrides; its first run using only `TEST_REDIS_URL` timed out before that correction. These are local macOS source/process checks, without browser/physical-audio/live-provider/deployment/hosted-CI claims. Independent review, PR media, current billing-waiver inspection and merge reconciliation remain pending with the parent.
 
 ## Follow-ups
 

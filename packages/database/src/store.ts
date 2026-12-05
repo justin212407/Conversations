@@ -3,10 +3,14 @@ import {
   type RequestCorrelation,
 } from "@conversations/shared"
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm"
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres"
+import { ApplicationDatabase } from "./database.js"
 import type { Pool } from "pg"
 import * as schema from "./schema.js"
-import { withOwnedConversation } from "./access.js"
+import {
+  withOwnedConversation,
+  type Database,
+  type Transaction,
+} from "./access.js"
 import {
   ConversationCommands,
   appendMessages as insertMessages,
@@ -24,8 +28,6 @@ import {
 } from "./errors.js"
 export { ResourceNotFound, ConversationConflict } from "./errors.js"
 
-type Database = NodePgDatabase<typeof schema>
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0]
 export type Account = typeof schema.accounts.$inferSelect
 export type Conversation = typeof schema.conversations.$inferSelect
 export type Message = typeof schema.messages.$inferSelect
@@ -42,7 +44,7 @@ export class ConversationStore {
   readonly history: ConversationHistory
   readonly handoff: DurableHandoff
   constructor(pool: Pool) {
-    this.db = drizzle(pool, { schema })
+    this.db = new ApplicationDatabase(pool)
     this.voice = new VoiceSessions(this.db)
     this.commands = new ConversationCommands(this.db)
     this.history = new ConversationHistory(this.db)
