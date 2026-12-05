@@ -328,6 +328,28 @@ test("transaction options and explicit rollback retain Drizzle behavior", async 
   await available(f)
 })
 
+test("empty and undefined transaction options retain session defaults while explicit deferrable false overrides them", async (t) => {
+  const f = await setup(t)
+  await f.pool.query("SET default_transaction_deferrable = on")
+  const cases = [
+    {},
+    { isolationLevel: undefined, accessMode: undefined, deferrable: undefined },
+    { deferrable: false },
+  ]
+  const outcomes = []
+  for (const config of cases) {
+    const setting = await f.db
+      .transaction(async (tx) => {
+        return (await tx.execute(sql`SHOW transaction_deferrable`)).rows[0]
+          .transaction_deferrable
+      }, config)
+      .catch((error) => ({ errorCode: error.cause?.code ?? error.code }))
+    outcomes.push(setting)
+  }
+  await available(f)
+  assert.deepEqual(outcomes, ["on", "on", "off"])
+})
+
 test("failed acquisition runs no callback and has no lease to release", async (t) => {
   const f = await setup(t)
   const held = await f.pool.connect()

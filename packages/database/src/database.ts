@@ -104,7 +104,15 @@ export class ApplicationDatabase extends NodePgDatabase<typeof schema> {
       const tx = new OwnedTransaction(client, lease)
       // BEGIN is inside this guard: a lost acknowledgement cannot leak the lease.
       await control(client, "begin", "BEGIN")
-      if (config) await tx.setTransaction(config)
+      // Drizzle accepts an empty configuration as the session defaults. An
+      // optionless SET TRANSACTION is invalid; explicit false is still an option.
+      if (
+        config &&
+        (config.isolationLevel ||
+          config.accessMode ||
+          typeof config.deferrable === "boolean")
+      )
+        await tx.setTransaction(config)
       let result: T
       try {
         result = await run(tx)
