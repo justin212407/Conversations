@@ -298,34 +298,28 @@ export class VoiceConnection {
     activity.tasks.add(observed)
     void observed.finally(() => activity.tasks.delete(observed))
   }
-  private activityFailure(
-    activity: ActivityOwner,
-    error: unknown
-  ): GenerationFailure {
-    if (
+  private cancelledAbort(activity: ActivityOwner, error: unknown): boolean {
+    return (
       activity.cancelled &&
       activity.controller.signal.aborted &&
-      error &&
+      !!error &&
       typeof error === "object" &&
       "name" in error &&
       error.name === "AbortError"
     )
-      return "interrupted"
+  }
+  private activityFailure(
+    activity: ActivityOwner,
+    error: unknown
+  ): GenerationFailure {
+    if (this.cancelledAbort(activity, error)) return "interrupted"
     return voiceFailure(error)
   }
   private activityDiagnosticFailure(
     activity: ActivityOwner,
     error: unknown
   ): DiagnosticFailure | undefined {
-    if (
-      activity.cancelled &&
-      activity.controller.signal.aborted &&
-      error &&
-      typeof error === "object" &&
-      "name" in error &&
-      error.name === "AbortError"
-    )
-      return "interrupted"
+    if (this.cancelledAbort(activity, error)) return "interrupted"
     return voiceDiagnosticFailure(error)
   }
   private progress(activity: ActivityOwner) {
@@ -524,9 +518,14 @@ export class VoiceConnection {
           if (binary) this.audio(bytes)
           else if (control) await this.control(control, generation)
         })
-        .catch((error: unknown) =>
+        .catch((error: unknown) => {
+          const activity = this.current
+          if (activity)
+            activity.failure ??=
+              this.activityDiagnosticFailure(activity, error) ??
+              defaultDiagnosticFailure(error)
           this.scheduleFinish("failed", voiceFailure(error))
-        )
+        })
         .finally(() => {
           this.queuedItems--
           this.queuedBytes -= cost

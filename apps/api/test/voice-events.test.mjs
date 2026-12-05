@@ -448,6 +448,148 @@ test("voice classification preserves generic dependency/domain failures, primary
   assert.ok(!logs.join("").includes("PRIVATE_DATABASE_ERROR_CANARY"))
 })
 
+test("playback control failures retain diagnostic dependency/conflict categories without changing product settlement", async (t) => {
+  for (const mode of ["storage", "conflict"])
+    await t.test(mode, async (t) => {
+      const capture = recordedDiagnostics()
+      const f = await fixture(t, { diagnostics: capture.diagnostics })
+      const c = (await f.create()).id,
+        s = (await f.start(c)).json().sessionId,
+        traceId = randomUUID().replaceAll("-", "")
+      const x = await f.open(c, s, {
+          issued: await correlatedTicket(f, c, s, traceId),
+        }),
+        a = await x.activity()
+      x.pcm(a)
+      x.send({ type: "activity.end", activityId: a.activityId })
+      await until(() => f.provider.transcriptions.length === 1)
+      f.provider.finish()
+      await until(() => x.frames.some((frame) => frame.type === "response.end"))
+
+      const failure =
+        mode === "storage"
+          ? new Error("PRIVATE_ACK_STORAGE_ERROR_CANARY")
+          : Object.assign(new ConversationConflict(), {
+              message: "PRIVATE_ACK_CONFLICT_ERROR_CANARY",
+            })
+      const acknowledge = f.store.voice.acknowledgePlayback.bind(f.store.voice)
+      let calls = 0
+      f.store.voice.acknowledgePlayback = async (...args) => {
+        calls++
+        if (calls === 1) throw failure
+        return acknowledge(...args)
+      }
+      x.send({
+        type: "playback.finished",
+        sessionId: s,
+        activityId: a.activityId,
+        lastFrame: 1,
+      })
+      const terminal = await until(async () => {
+        const session = (await f.request("GET", f.path(c, s))).json()
+        return session.status === "failed" && session
+      })
+      await f.voice.close()
+      const metrics = await capture.diagnostics.registry.metrics()
+      await capture.diagnostics.shutdown()
+
+      // Preserve the existing product mapping and completed authoritative user.
+      assert.equal(terminal.failureCode, "provider_error")
+      assert.equal(
+        x.frames.find((frame) => frame.type === "session.failure").failureCode,
+        "provider_error"
+      )
+      assert.deepEqual(
+        (await f.pool.query("SELECT id,state FROM messages ORDER BY sequence"))
+          .rows,
+        [
+          { id: a.userMessageId, state: "completed" },
+          { id: a.assistantMessageId, state: "failed" },
+        ]
+      )
+      assert.deepEqual(
+        (
+          await f.pool.query(
+            "SELECT id,status,failure_code FROM operations WHERE id=$1",
+            [s]
+          )
+        ).rows,
+        [{ id: s, status: "failed", failure_code: "provider_error" }]
+      )
+      const events = (
+        await f.pool.query(
+          "SELECT payload FROM handoffs WHERE type LIKE 'message.%' ORDER BY sequence"
+        )
+      ).rows.map((row) => row.payload)
+      assert.equal(events.length, 4)
+      assert.deepEqual(
+        events
+          .filter((event) => event.type !== "message.created")
+          .map((event) => [event.type, event.payload.message.id]),
+        [
+          ["message.completed", a.userMessageId],
+          ["message.failed", a.assistantMessageId],
+        ]
+      )
+      assert.equal(calls, 1)
+      assert.equal(f.provider.responses.length, 1)
+      assert.equal(f.provider.transcriptions.length, 1)
+      assert.match(
+        metrics,
+        /conversations_active_connections\{service="api"\} 0/
+      )
+      const serialized =
+        capture.logs.join("") +
+        JSON.stringify(capture.spans.map((span) => span.attributes)) +
+        metrics
+      for (const canary of [
+        "PRIVATE_ACK_STORAGE_ERROR_CANARY",
+        "PRIVATE_ACK_CONFLICT_ERROR_CANARY",
+        f.tokens.alice,
+        x.issued.ticket,
+        x.issued.url,
+      ])
+        assert.ok(!serialized.includes(canary))
+
+      const expected =
+        mode === "storage" ? "dependency_unavailable" : "conflict"
+      const playback = capture.spans.find(
+        (span) => span.name === "voice.playback"
+      )
+      const lifecycle = capture.spans.find(
+        (span) => span.name === "voice.activity"
+      )
+      assert.equal(playback.spanContext().traceId, traceId)
+      assert.equal(lifecycle.spanContext().traceId, traceId)
+      assert.equal(playback.attributes.messageId, a.assistantMessageId)
+      assert.equal(lifecycle.attributes.operationId, s)
+      assert.deepEqual(
+        {
+          playback: playback.attributes.failureCode,
+          activity: lifecycle.attributes.failureCode,
+        },
+        { playback: expected, activity: expected }
+      )
+      for (const stage of ["voice.playback", "voice.activity"]) {
+        const records = capture.logs
+          .map((line) => JSON.parse(line))
+          .filter((record) => record.stage === stage)
+        assert.equal(records.length, 1)
+        assert.equal(records[0].failureCode, expected)
+        assert.match(
+          metrics,
+          new RegExp(
+            'stage="' +
+              stage +
+              '",outcome="failed",failure_code="' +
+              expected +
+              '"[^}]*} 1'
+          )
+        )
+      }
+    })
+})
+
 test("transcription failure and pending cancellation retain ticket-to-cleanup-to-real-delivery causality", async (t) => {
   for (const scenario of ["quota", "interruption"])
     await t.test(scenario, async (t) => {
