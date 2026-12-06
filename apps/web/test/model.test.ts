@@ -7,6 +7,7 @@ import {
   type ConversationState,
   type OperationAdmission,
   type MessageData,
+  type VoiceSession,
 } from "@conversations/shared"
 import {
   createWorkspaceStore,
@@ -18,6 +19,7 @@ import {
   type Conversation,
 } from "../modules/workspace/api"
 import { pendingRequests } from "../modules/workspace/pending"
+import { createVoiceMediaOwner } from "../modules/workspace/voice/ownership"
 
 function memory() {
   const values = new Map<string, string>()
@@ -63,7 +65,14 @@ const admission = (id: string): OperationAdmission => ({
 async function flush() {
   await new Promise<void>((resolve) => setImmediate(resolve))
 }
-function setup(overrides: Partial<WorkspaceApi> = {}, storage = memory()) {
+function setup(
+  overrides: Partial<WorkspaceApi> = {},
+  storage = memory(),
+  voice: Pick<
+    Parameters<typeof createWorkspaceStore>[0],
+    "voiceAudio" | "voiceSocket" | "voiceMediaOwner"
+  > = {}
+) {
   const first = conversation(),
     second = conversation(),
     accountId = randomUUID(),
@@ -74,6 +83,20 @@ function setup(overrides: Partial<WorkspaceApi> = {}, storage = memory()) {
     retried: Array<{ id: string; operationId: string; requestId: string }> = [],
     navigated: string[] = []
   const api: WorkspaceApi = {
+    voice: {
+      start: async () => {
+        throw new WorkspaceError(503)
+      },
+      status: async () => {
+        throw new WorkspaceError(503)
+      },
+      end: async () => {
+        throw new WorkspaceError(503)
+      },
+      ticket: async () => {
+        throw new WorkspaceError(503)
+      },
+    },
     account: async () => ({ id: accountId, createdAt: now, updatedAt: now }),
     list: async () => ({ items: [first, second], nextCursor: null }),
     create: async () => conversation(),
@@ -129,6 +152,7 @@ function setup(overrides: Partial<WorkspaceApi> = {}, storage = memory()) {
     navigate: (path) => navigated.push(path),
     storage,
     connection: factory,
+    ...voice,
   })
   return {
     store,
@@ -287,12 +311,10 @@ test("unavailable access clears older history and fences a pending older page", 
   const page = deferred<{ items: MessageData[]; nextCursor: string | null }>()
   f.api.older = () => page.promise
   const loading = f.store.older()
-  f.connections
-    .at(-1)!
-    .options.onChange({
-      phase: "unavailable",
-      state: initialConversationState(f.first.id),
-    })
+  f.connections.at(-1)!.options.onChange({
+    phase: "unavailable",
+    state: initialConversationState(f.first.id),
+  })
   assert.deepEqual(displayedMessages(f.store.snapshot()), [])
   assert.equal(f.store.snapshot().olderLoading, false)
   page.resolve({ items: [message], nextCursor: null })
@@ -506,4 +528,123 @@ test("unavailable/full pending storage prevents mutation, and uncertain creation
   await f.store.refreshList()
   assert.equal(f.store.snapshot().createUnknown, false)
   f.store.stop()
+})
+
+test("selection and identity-keyed store replacement preserve the same unjoined document audio owner", async (t) => {
+  for (const outcome of ["pending", "rejected"]) {
+    const owner = createVoiceMediaOwner(),
+      cleanup = deferred<void>()
+    const counts = { opened: 0 }
+    function voiceStore(close: Promise<void>) {
+      let session: VoiceSession | undefined
+      return setup(
+        {
+          voice: {
+            start: async (id) => {
+              const sid = randomUUID()
+              session = {
+                sessionId: sid,
+                operationId: sid,
+                conversationId: id,
+                status: "starting",
+                joinExpiresAt: new Date(Date.now() + 30000).toISOString(),
+                expiresAt: new Date(Date.now() + 300000).toISOString(),
+                failureCode: null,
+              }
+              return { ...session }
+            },
+            status: async () => {
+              if (!session) throw new WorkspaceError(404)
+              return { ...session }
+            },
+            end: async () => {
+              if (!session) throw new WorkspaceError(404)
+              session.status = "ended"
+              return { ...session }
+            },
+            ticket: async () => ({
+              ticket: "x".repeat(43),
+              url: "ws://localhost/v1/voice/audio?ticket=" + "x".repeat(43),
+              expiresAt: new Date(Date.now() + 30000).toISOString(),
+            }),
+          },
+        },
+        memory(),
+        {
+          voiceMediaOwner: owner,
+          voiceAudio: async () => {
+            counts.opened++
+            return {
+              capture() {},
+              play() {},
+              finish() {},
+              interrupt() {},
+              close: async () => {
+                await close
+              },
+            }
+          },
+          voiceSocket: (_url, callbacks) => {
+            const joined = { ...session!, status: "active" }
+            queueMicrotask(() =>
+              callbacks.message(
+                JSON.stringify({
+                  version: 1,
+                  type: "session.ready",
+                  session: joined,
+                })
+              )
+            )
+            return {
+              send() {},
+              close: async () => {
+                callbacks.closed()
+              },
+            }
+          },
+        }
+      )
+    }
+    const old = voiceStore(cleanup.promise)
+    t.after(() => old.store.stop())
+    old.store.select(old.first.id)
+    await old.store.start()
+    old.store.startVoice()
+    await flush()
+    assert.equal(counts.opened, 1)
+    old.store.select(old.second.id)
+    old.store.startVoice()
+    await flush()
+    assert.equal(counts.opened, 1)
+    assert.equal(old.store.snapshot().voice.cleanupPending, true)
+    old.store.stop()
+    const next = voiceStore(Promise.resolve())
+    t.after(() => next.store.stop())
+    assert.notEqual(old.accountId, next.accountId)
+    next.store.select(next.first.id)
+    await next.store.start()
+    next.store.startVoice()
+    await flush()
+    assert.equal(counts.opened, 1)
+    assert.equal(next.store.snapshot().voice.sessionId, null)
+    if (outcome === "pending") {
+      cleanup.resolve()
+      await flush()
+      next.store.startVoice()
+      await flush()
+      assert.equal(counts.opened, 2)
+    } else {
+      cleanup.reject(new Error("PRIVATE_OLD_CONTEXT"))
+      await flush()
+      next.store.startVoice()
+      await flush()
+      assert.equal(counts.opened, 1)
+      assert.equal(next.store.snapshot().voice.cleanupFailed, true)
+      assert.ok(
+        !JSON.stringify(next.store.snapshot().voice).includes("PRIVATE")
+      )
+    }
+    next.store.stop()
+    await flush()
+  }
 })

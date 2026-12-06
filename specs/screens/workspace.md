@@ -36,4 +36,14 @@ Keyboard users can create/select conversations, load more history, edit titles, 
 
 ## Scope
 
-This screen consumes the existing account, conversation, generation and recovery interfaces. Voice orchestration is #23; projects/files/tools, collaborative presence, deployment and broader diagnostics remain separately tracked. Real-user Clerk/browser evidence is distinguished from deterministic test fixtures.
+This screen consumes the existing account, conversation, generation and recovery interfaces. Voice orchestration is #40; projects/files/tools, collaborative presence, deployment and broader diagnostics remain separately tracked. Real-user Clerk/browser evidence is distinguished from deterministic test fixtures.
+
+## Gemini voice mode
+
+An explicit Start voice control on an owned active conversation requests microphone access before admission. Once joined, continuous local voice-activity detection groups speech without a hold-to-talk requirement. Show starting, listening, transcribing, assistant speaking, ending and safe failed/interrupted states. The active voice intent/session disables text submission and another start while leaving draft editing/history usable. Text mode never requests audio.
+
+PCM capture uses a verified actual16kHz AudioContext/worklet; unsupported audio processing fails safely. Response playback uses the declared24kHz rate with a bounded queue. New speech immediately clears old scheduled playback before sending its activity control. Stop remains usable during permission, transcription, setup and playback. Selection, navigation, account change and unmount fence late promises/callbacks and close tracks, contexts, worklets and sockets.
+
+The [Gemini behavior](../behaviors/gemini-voice.md) owns transcript authority. Pending activity message IDs are server-registered; native/browser captions stay provisional. Only durable messages become completed rows. Playback acknowledgement carries identity and final frame number, never finalized transcript text. Interrupted user/assistant tails remain visibly interrupted; do not imply unplayed words were heard.
+
+Persist only unresolved voice intent UUIDs scoped to account/conversation in the existing bounded session-local intent pattern, without transcript/audio/keys/tickets/URLs. Reload/reopen reconciles PostgreSQL history and an active voice session's Stop/Check status; it never restarts recording or replays captured audio. A new explicit session continues completed prior context. Denial/provider/quota/format failures expose safe feedback and leave text usable once admission is terminal.

@@ -2,6 +2,7 @@ import { z } from "zod"
 import { uuidSchema } from "@conversations/shared"
 
 export const pendingSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("voice"), clientRequestId: uuidSchema }).strict(),
   z
     .object({
       kind: z.literal("text"),

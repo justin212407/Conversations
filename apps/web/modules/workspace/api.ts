@@ -4,6 +4,7 @@ import {
   utcTimestampSchema,
   messageDataSchema,
   operationAdmissionSchema,
+  voiceSessionSchema,
 } from "@conversations/shared"
 
 export const conversationSchema = z
@@ -33,6 +34,13 @@ const messagePage = z
   .object({
     items: z.array(messageDataSchema),
     nextCursor: z.string().nullable(),
+  })
+  .strict()
+const voiceTicketSchema = z
+  .object({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    url: z.string().max(2048),
+    expiresAt: utcTimestampSchema,
   })
   .strict()
 export class WorkspaceError extends Error {
@@ -115,6 +123,58 @@ export function createWorkspaceApi(options: {
     }
   }
   return {
+    voice: {
+      start: async (id: string, clientRequestId: string) =>
+        voiceSessionSchema.parse(
+          await request(`/v1/conversations/${id}/voice-sessions`, "POST", {
+            clientRequestId,
+          })
+        ),
+      status: async (id: string, sessionId: string) =>
+        voiceSessionSchema.parse(
+          await request(`/v1/conversations/${id}/voice-sessions/${sessionId}`)
+        ),
+      end: async (id: string, sessionId: string) =>
+        voiceSessionSchema.parse(
+          await request(
+            `/v1/conversations/${id}/voice-sessions/${sessionId}/end`,
+            "POST",
+            {}
+          )
+        ),
+      ticket: async (id: string, sessionId: string) => {
+        const ticket = voiceTicketSchema.parse(
+          await request(
+            `/v1/conversations/${id}/voice-sessions/${sessionId}/audio-ticket`,
+            "POST",
+            {}
+          )
+        )
+        if (!/^wss?:\/\//.test(ticket.url) || /[\s\\@#]/.test(ticket.url))
+          throw new WorkspaceError(503, "VOICE_UNAVAILABLE")
+        const url = new URL(ticket.url)
+        const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+          url.hostname
+        )
+        if (
+          url.username ||
+          url.password ||
+          url.hash ||
+          url.pathname !== "/v1/voice/audio" ||
+          url.searchParams.size !== 1 ||
+          url.searchParams.get("ticket") !== ticket.ticket ||
+          (url.protocol !== "wss:" &&
+            !(
+              options.url.startsWith("http:") &&
+              loopback &&
+              url.protocol === "ws:"
+            )) ||
+          Date.parse(ticket.expiresAt) <= Date.now()
+        )
+          throw new WorkspaceError(503, "VOICE_UNAVAILABLE")
+        return ticket
+      },
+    },
     account: async (signal?: AbortSignal) =>
       accountSchema.parse(await request("/v1/me", "GET", undefined, signal)),
     list: async (
@@ -175,6 +235,7 @@ export function createWorkspaceApi(options: {
   }
 }
 export type WorkspaceApi = ReturnType<typeof createWorkspaceApi>
+export type WorkspaceVoiceApi = WorkspaceApi["voice"]
 /** Stable callback for session refresh without rebuilding the UI store/draft. */
 export function sessionTokenSource(identity: string | null | undefined) {
   let provider: () => Promise<string | null> = async () => null

@@ -23,6 +23,8 @@ import { object, pageQuery, text, uuid } from "./validation.js"
 import { openapi } from "./openapi.js"
 import cors from "@fastify/cors"
 import type { RealtimeApi } from "./realtime.js"
+import { VoiceUnavailable, type VoiceRelay } from "./voice.js"
+import { withVoiceOpenapi } from "./voice-openapi.js"
 import { type GenerationFailure } from "@conversations/shared"
 
 function conversationProjection(conversation: Conversation) {
@@ -61,11 +63,34 @@ export function createApi(
   auth: AuthConfig | undefined,
   logStream?: { write: (message: string) => void },
   realtime?: RealtimeApi,
-  diagnostics?: Diagnostics
+  diagnostics?: Diagnostics,
+  voice?: VoiceRelay
 ): ReturnType<typeof createHealthServer> {
-  const app = createHealthServer(config, resources, logStream, diagnostics, {
-    customErrorHandler: true,
-  })
+  const ownedResources = voice
+    ? {
+        ...resources,
+        async stopIntake() {
+          voice.stop()
+          await resources.stopIntake?.()
+        },
+        async close() {
+          try {
+            await voice.close()
+          } finally {
+            await resources.close()
+          }
+        },
+      }
+    : resources
+  const app = createHealthServer(
+    config,
+    ownedResources,
+    logStream,
+    diagnostics,
+    {
+      customErrorHandler: true,
+    }
+  )
   // CORS sends its own plain-text error for malformed preflights. Validate
   // before that hook so these failures use the same safe JSON envelope.
   app.addHook("onRequest", async (request) => {
@@ -96,7 +121,10 @@ export function createApi(
       typeof error.code === "string"
         ? error.code
         : ""
-    if (error instanceof DomainError) {
+    if (error instanceof VoiceUnavailable) {
+      code = "VOICE_UNAVAILABLE"
+      message = "Voice temporarily unavailable"
+    } else if (error instanceof DomainError) {
       status = error.statusCode
       code = error.code
       message = error.message
@@ -128,11 +156,12 @@ export function createApi(
       .send({ error: { code, message }, requestId: request.id })
   })
   app.get("/openapi.json", async () => {
-    if (!serviceDiagnostics(app).metricsToken) return openapi
+    const document = voice ? withVoiceOpenapi(openapi) : openapi
+    if (!serviceDiagnostics(app).metricsToken) return document
     return {
-      ...openapi,
+      ...document,
       paths: {
-        ...openapi.paths,
+        ...document.paths,
         "/metrics": {
           get: {
             summary: "Protected operational Prometheus scrape",
@@ -156,9 +185,9 @@ export function createApi(
         },
       },
       components: {
-        ...openapi.components,
+        ...document.components,
         securitySchemes: {
-          ...openapi.components.securitySchemes,
+          ...document.components.securitySchemes,
           MetricsBearer: { type: "http", scheme: "bearer" },
         },
       },
@@ -196,6 +225,81 @@ export function createApi(
       const account = accounts.get(request)
       if (!account) throw new AuthenticationError()
       return account.id
+    }
+    if (voice) {
+      const scope = (value: unknown) => {
+        const params = object(value, ["id", "sessionId"])
+        return [uuid(params.id), uuid(params.sessionId)] as const
+      }
+      user.post(
+        "/v1/conversations/:id/voice-sessions",
+        async (request, reply) => {
+          object(request.query, [])
+          const id = uuid(object(request.params, ["id"]).id)
+          const body = object(request.body, ["clientRequestId"])
+          const admitted = await serviceDiagnostics(app).run(
+            "voice.admit",
+            {
+              requestId: request.id,
+              conversationId: id,
+            },
+            async (span) => {
+              const result = await voice.start(
+                accountId(request),
+                id,
+                uuid(body.clientRequestId),
+                span.correlation(request.id)
+              )
+              span.add({ operationId: result.session.operationId })
+              return result
+            },
+            requestCorrelation(request)
+          )
+          return reply
+            .code(admitted.replayed ? 200 : 201)
+            .send(admitted.session)
+        }
+      )
+      user.get(
+        "/v1/conversations/:id/voice-sessions/:sessionId",
+        async (request) => {
+          object(request.query, [])
+          return voice.status(accountId(request), ...scope(request.params))
+        }
+      )
+      user.post(
+        "/v1/conversations/:id/voice-sessions/:sessionId/audio-ticket",
+        async (request, reply) => {
+          object(request.query, [])
+          object(request.body, [])
+          return reply
+            .code(201)
+            .send(
+              await voice.issueTicket(
+                accountId(request),
+                ...scope(request.params),
+                request.headers.origin,
+                request.headers.authorization,
+                requestCorrelation(request)
+              )
+            )
+        }
+      )
+      user.post(
+        "/v1/conversations/:id/voice-sessions/:sessionId/end",
+        async (request, reply) => {
+          object(request.query, [])
+          object(request.body ?? {}, [])
+          const session = await voice.end(
+            accountId(request),
+            ...scope(request.params),
+            requestCorrelation(request)
+          )
+          return reply
+            .code(session.status === "ending" ? 202 : 200)
+            .send(session)
+        }
+      )
     }
     user.post("/v1/realtime-tickets", async (request, reply) => {
       object(request.query, [])
@@ -381,5 +485,6 @@ export function createApi(
       }
     )
   })
+  voice?.bind(app.server)
   return app
 }

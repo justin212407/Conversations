@@ -73,6 +73,8 @@ import {
   type WorkspaceStore,
   type WorkspaceState,
 } from "./model"
+import { VoiceControls } from "./voice-controls"
+import { voiceBusy } from "./voice/controller"
 
 type Props = {
   state: WorkspaceState
@@ -242,6 +244,7 @@ export function WorkspaceScreen({
   store: WorkspaceStore
   navigate: (id: string | null) => void
 }) {
+  useEffect(() => () => store.stopVoice(), [store])
   const [renaming, setRenaming] = useState(false),
     [title, setTitle] = useState(""),
     [deleting, setDeleting] = useState(false),
@@ -258,6 +261,7 @@ export function WorkspaceScreen({
   const messages = displayedMessages(state),
     length = [...state.draft].length
   const waiting =
+    voiceBusy(state.voice) ||
     !!operation ||
     (!!state.admission &&
       !["completed", "failed", "interrupted"].includes(state.admission.status))
@@ -541,39 +545,42 @@ export function WorkspaceScreen({
                   </AIMessage>
                 </article>
               ))}
-              {waiting && (
-                <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-                  <p role="status">
-                    {expired
-                      ? "This response needs recovery."
-                      : "A response is in progress…"}
-                  </p>
-                  {expired && operation && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={
-                        state.sending ||
-                        !!state.intent ||
-                        state.phase !== "live"
-                      }
-                      onClick={() => store.retry(operation.operationId)}
-                    >
-                      Recover response
-                    </Button>
-                  )}
-                </div>
-              )}
+              {waiting &&
+                !voiceBusy(state.voice) &&
+                operation?.kind !== "voice" && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                    <p role="status">
+                      {expired
+                        ? "This response needs recovery."
+                        : "A response is in progress…"}
+                    </p>
+                    {expired && operation && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          state.sending ||
+                          !!state.intent ||
+                          state.phase !== "live"
+                        }
+                        onClick={() => store.retry(operation.operationId)}
+                      >
+                        Recover response
+                      </Button>
+                    )}
+                  </div>
+                )}
             </AIConversationContent>
             <AIConversationScrollButton />
           </AIConversation>
           <div className="mx-auto w-full max-w-4xl shrink-0 space-y-3 px-4 pb-4 md:px-8 md:pb-6">
+            <VoiceControls state={state} store={store} />
             {state.commandError && (
               <p role="alert" className="text-sm text-destructive">
                 {state.commandError}
               </p>
             )}
-            {state.intent && (
+            {state.intent && state.intent.kind !== "voice" && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
                 <p className="text-sm">
                   {state.sending
@@ -619,7 +626,7 @@ export function WorkspaceScreen({
                   placeholder="Ask a question or share an idea…"
                   value={state.draft}
                   onChange={(event) => store.setDraft(event.target.value)}
-                  disabled={!!state.intent}
+                  disabled={!!state.intent && state.intent.kind !== "voice"}
                   aria-describedby="message-help"
                   aria-invalid={length > 16000}
                 />
