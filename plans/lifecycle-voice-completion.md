@@ -1,8 +1,12 @@
 ---
-status: blocked
-depends: [gemini-live, lifecycle-evidence-reconciliation]
-awaits:
-  - "GitHub #40: Gemini Live implementation must be merged and its acceptance verified before this draft may become ready for review or merge."
+status: in-progress
+depends:
+  [
+    gemini-live,
+    observability-voice-completion,
+    database-transaction-ownership,
+    lifecycle-evidence-reconciliation,
+  ]
 specs:
   - specs/behaviors/service-regression.md
   - specs/behaviors/conversation-lifecycle.md
@@ -13,9 +17,9 @@ issues: [25]
 
 ## Scope
 
-Track #25's remaining Gemini provider-event, voice failure/recovery and combined lifecycle acceptance in a separate blocked draft. The voice infrastructure changed from Vapi (WAPI/WAP in earlier notes) to Gemini Live under #40. Superseded Vapi #23/PR #35 are historical; no callback/snapshot/final-report guarantee is inherited.
+Reconcile #25's remaining Gemini provider-event, voice failure/recovery and combined lifecycle acceptance against the completed merged implementation at main `8e3db3df8f59b11887a20fb226d2a087e7ff49ce`. #40 and #52 are complete, and #24's bounded local diagnostics PR #44 is merged; #24 remains open only for production acceptance under #26. The voice infrastructure changed from Vapi (WAPI/WAP in earlier notes) to Gemini Live under #40. Superseded Vapi #23/PR #35 are historical; no callback/snapshot/final-report guarantee is inherited.
 
-This draft contains planning only. Keep the merged text/browser/service verification and PR #42's evidence reconciliation intact, including the checked standalone text E2E criterion. Do not present historical verification as a new runtime execution.
+The original planning-only draft now audits the existing implementation and source-pinned receipts before adding any coverage. Prefer a documentation/evidence reconciliation when the requirements are already tested; report a real gap before proposing runtime changes. Keep the merged text/browser/service verification and PR #42's evidence reconciliation intact, including the checked standalone text E2E criterion. Do not present historical verification as a new runtime execution.
 
 ## Implements
 
@@ -23,7 +27,7 @@ The service-regression and conversation-lifecycle specifications' owned, ordered
 
 ## Approach
 
-1. Keep the PR draft and blocked until #40's implementation is merged to main and its required acceptance is verified. Do not mark ready, enable auto-merge or merge earlier. The completed provider-only probe is not this prerequisite's application acceptance.
+1. The original #40 application/merge gate and subsequent #52 recovery prerequisite are cleared. PR #44 local diagnostics is also merged. Keep PR #45 draft until its own original eight criteria, current verification and independent review are reconciled; do not inherit completion from a provider probe.
 2. After #40, update this worktree from main and audit the real implementation/tests before adding coverage. Complete remaining domain/provider-event translation, transcript identity/deduplication, ownership, cross-mode races and stable outbox/history checks where missing.
 3. Verify voice-specific expired/unauthorized/cross-account access, quota/provider failure, repeated turns, interruption, late events, disconnect/restart and contextual recovery. Reuse the existing deterministic service/browser boundaries without production authentication bypasses.
 4. Record separate actual application microphone/audio, PostgreSQL durable transcripts, reload/reopen/new-session context and text-after-denial/failure evidence. Neither synthetic fixtures nor the private provider probe substitute for these checks.
@@ -31,7 +35,7 @@ The service-regression and conversation-lifecycle specifications' owned, ordered
 
 ## Validation
 
-- [ ] #40 implementation is merged to main and its required acceptance is verified; the explicit draft/merge block can be removed.
+- [x] #40 implementation is merged to main and its required acceptance is verified; the explicit draft/merge block can be removed.
 - [ ] Remaining Gemini provider-event, ownership, transition and stable transcript deduplication criteria are verified against actual implementation.
 - [ ] Voice failure, access, interruption, late delivery, restart and contextual recovery coverage passes.
 - [ ] Separate real application microphone/audio and PostgreSQL reload/reopen/context smoke is recorded.
@@ -44,6 +48,10 @@ Native input transcription ordering and finality require #40's accepted contract
 ## Notes
 
 The owner explicitly requested this blocked successor draft/worktree after PR #42. All completed predecessor plans and already verified text acceptance remain unchanged. No product code, tests, dependencies, environment or provider/account configuration are changed by this planning draft.
+
+Execution begins only after reviewed PR #44 merged to main. Original #25 criteria are the source of truth: CI configuration, isolated dependencies/migrations, dependency scanning, domain/provider-event/deduplication, API/database/queue/realtime failure recovery, deterministic text E2E, access/failure/reconnect cases, and recorded automated-plus-separate live voice evidence. Existing real Clerk/Google text acceptance, actual owner microphone/Stop/reload/reopen/context acceptance and subsequent source-pinned durable-state verification remain distinct from synthetic fixtures and are not rerun or relabeled without evidence. No new live inference, credentials, physical recording or owner browser access is required for this reconciliation.
+
+Run the appropriate current-source combined container/browser/harness/privacy/audit gates, preserving actual platform/source pins, any inherited failures/warnings and the existing hosted billing-lock waiver. Do not weaken assertions or introduce provider/auth bypasses to manufacture a complete matrix. The parent owns isolated operators, refreshed PR media, actual separate-model review, final-head CI annotation inspection, normal merge and issue/epic checkbox reconciliation. Completed predecessor plans remain frozen; deployment/cutover and production security remain #26 and #24 respectively.
 
 ## Follow-ups
 
