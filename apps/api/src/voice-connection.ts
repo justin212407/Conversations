@@ -1,10 +1,17 @@
 import WebSocket, { type RawData } from "ws"
 import { isUtf8 } from "node:buffer"
+import { randomUUID } from "node:crypto"
 import {
   ConversationConflict,
   type ConversationStore,
 } from "@conversations/database"
-import type { Diagnostics, VoiceConfig } from "@conversations/service-runtime"
+import {
+  defaultDiagnosticFailure,
+  type DiagnosticFailure,
+  type Diagnostics,
+  type VoiceConfig,
+  type DiagnosticStage,
+} from "@conversations/service-runtime"
 import {
   VOICE_LIMITS,
   decodeVoiceFrame,
@@ -15,6 +22,7 @@ import {
   type VoiceSession,
   type VoiceServerControl,
   type GenerationFailure,
+  type RequestCorrelation,
 } from "@conversations/shared"
 import {
   VoiceProviderError,
@@ -34,6 +42,20 @@ export function voiceFailure(error: unknown): GenerationFailure {
   )
     return "context_limit"
   return "provider_error"
+}
+/** Provider classification overrides generic diagnostics only for known cases. */
+export function voiceDiagnosticFailure(
+  error: unknown
+): DiagnosticFailure | undefined {
+  if (error instanceof VoiceProviderError) return error.code
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    error.code === "INPUT_LIMIT_EXCEEDED"
+  )
+    return "context_limit"
+  return undefined
 }
 
 /** A timeout reports failed joining; the original work remains explicitly owned. */
@@ -83,6 +105,9 @@ interface ActivityOwner {
   ackTimer?: NodeJS.Timeout
   liveSpan?: ReturnType<Diagnostics["start"]>
   liveFailure?: GenerationFailure
+  correlation?: RequestCorrelation
+  lifecycle?: ReturnType<Diagnostics["start"]>
+  failure?: DiagnosticFailure
 }
 
 export class VoiceConnection {
@@ -250,23 +275,59 @@ export class VoiceConnection {
       if (results.some((result) => result.status === "rejected"))
         throw new VoiceProviderError("provider_error")
       activity.liveSpan?.finish("failed", activity.liveFailure ?? "interrupted")
+      activity.lifecycle?.finish(
+        activity.activity.status === "completed" ? "success" : "failed",
+        activity.activity.status === "completed"
+          ? "none"
+          : (activity.failure ?? activity.liveFailure ?? "interrupted")
+      )
     } catch (error) {
       activity.liveSpan?.finish("failed", voiceFailure(error))
+      activity.lifecycle?.finish("failed", voiceFailure(error))
       throw error
     }
   }
   private track(activity: ActivityOwner, work: Promise<void>) {
     const observed = work.catch((error: unknown) => {
+      activity.failure ??=
+        this.activityDiagnosticFailure(activity, error) ??
+        defaultDiagnosticFailure(error)
       if (this.active(activity))
         this.scheduleFinish("failed", voiceFailure(error))
     })
     activity.tasks.add(observed)
     void observed.finally(() => activity.tasks.delete(observed))
   }
+  private cancelledAbort(activity: ActivityOwner, error: unknown): boolean {
+    return (
+      activity.cancelled &&
+      activity.controller.signal.aborted &&
+      !!error &&
+      typeof error === "object" &&
+      "name" in error &&
+      error.name === "AbortError"
+    )
+  }
+  private activityFailure(
+    activity: ActivityOwner,
+    error: unknown
+  ): GenerationFailure {
+    if (this.cancelledAbort(activity, error)) return "interrupted"
+    return voiceFailure(error)
+  }
+  private activityDiagnosticFailure(
+    activity: ActivityOwner,
+    error: unknown
+  ): DiagnosticFailure | undefined {
+    if (this.cancelledAbort(activity, error)) return "interrupted"
+    return voiceDiagnosticFailure(error)
+  }
   private progress(activity: ActivityOwner) {
     if (!this.active(activity)) return
-    if (activity.activity.status === "completed")
+    if (activity.activity.status === "completed") {
       clearTimeout(activity.ackTimer)
+      activity.lifecycle?.finish()
+    }
     this.send({
       version: 1,
       type: "activity.state",
@@ -283,19 +344,26 @@ export class VoiceConnection {
   }
   private finalize<T>(
     activity: ActivityOwner,
-    work: () => Promise<T>
+    work: (correlation?: RequestCorrelation) => Promise<T>,
+    stage: DiagnosticStage = "voice.finalize"
   ): Promise<T> {
     return this.options.diagnostics
       ? this.options.diagnostics.run(
-          "voice.finalize",
+          stage,
           {
             conversationId: this.options.grant.conversationId,
             operationId: this.options.grant.sessionId,
             messageId: activity.activity.assistantMessageId,
+            requestId: activity.correlation?.requestId,
           },
-          work
+          (span) =>
+            work(
+              span.correlation(activity.correlation?.requestId ?? randomUUID())
+            ),
+          activity.correlation,
+          voiceDiagnosticFailure
         )
-      : work()
+      : work(activity.correlation)
   }
   private output(activity: ActivityOwner, output: VoiceOutput) {
     if (!this.active(activity)) return
@@ -450,9 +518,14 @@ export class VoiceConnection {
           if (binary) this.audio(bytes)
           else if (control) await this.control(control, generation)
         })
-        .catch((error: unknown) =>
+        .catch((error: unknown) => {
+          const activity = this.current
+          if (activity)
+            activity.failure ??=
+              this.activityDiagnosticFailure(activity, error) ??
+              defaultDiagnosticFailure(error)
           this.scheduleFinish("failed", voiceFailure(error))
-        )
+        })
         .finally(() => {
           this.queuedItems--
           this.queuedBytes -= cost
@@ -490,7 +563,8 @@ export class VoiceConnection {
       const previous = this.current
       const admitted = await this.options.store.voice.registerActivity(
         ...this.owner(),
-        control.clientRequestId
+        control.clientRequestId,
+        this.options.grant.correlation
       )
       const request = this.requests.get(control.clientRequestId)
       if (request) request.registered = true
@@ -527,15 +601,34 @@ export class VoiceConnection {
         provider: this.options.providerFactory(),
       }
       this.current = activity
+      activity.lifecycle = this.options.diagnostics?.start(
+        "voice.activity",
+        {
+          conversationId: this.options.grant.conversationId,
+          operationId: this.options.grant.sessionId,
+          messageId: activity.activity.assistantMessageId,
+          requestId: this.options.grant.correlation?.requestId,
+        },
+        this.options.grant.correlation
+      )
+      activity.correlation =
+        activity.lifecycle?.correlation(
+          this.options.grant.correlation?.requestId ?? randomUUID()
+        ) ?? this.options.grant.correlation
       activity.inputTimer = setTimeout(
         () => this.scheduleFinish("failed", "timeout"),
         VOICE_LIMITS.activityMs
       )
-      activity.liveSpan = this.options.diagnostics?.start("provider.generate", {
-        conversationId: this.options.grant.conversationId,
-        operationId: this.options.grant.sessionId,
-        messageId: activity.activity.assistantMessageId,
-      })
+      activity.liveSpan = this.options.diagnostics?.start(
+        "provider.generate",
+        {
+          conversationId: this.options.grant.conversationId,
+          operationId: this.options.grant.sessionId,
+          messageId: activity.activity.assistantMessageId,
+          requestId: activity.correlation?.requestId,
+        },
+        activity.correlation
+      )
       try {
         activity.response = activity.provider.openResponse({
           context: admitted.context,
@@ -549,7 +642,7 @@ export class VoiceConnection {
       this.track(
         activity,
         activity.response.ready.catch((error: unknown) => {
-          activity.liveFailure ??= voiceFailure(error)
+          activity.liveFailure ??= this.activityFailure(activity, error)
           throw error
         })
       )
@@ -566,7 +659,7 @@ export class VoiceConnection {
               throw new VoiceProviderError("provider_error")
             // A trusted result includes finality and joined provider socket cleanup.
             activity.liveSpan?.finish()
-            activity.activity = await this.finalize(activity, () =>
+            activity.activity = await this.finalize(activity, (correlation) =>
               this.options.store.voice.sealResponse(
                 ...this.identity(activity),
                 {
@@ -576,7 +669,8 @@ export class VoiceConnection {
                   generationComplete: true,
                   turnComplete: true,
                   interrupted: false,
-                }
+                },
+                correlation
               )
             )
             if (!this.active(activity)) return
@@ -585,7 +679,7 @@ export class VoiceConnection {
             this.progress(activity)
           })
           .catch((error: unknown) => {
-            activity.liveFailure ??= voiceFailure(error)
+            activity.liveFailure ??= this.activityFailure(activity, error)
             throw error
           })
       )
@@ -622,7 +716,7 @@ export class VoiceConnection {
       const pcm = Buffer.concat(activity.pcm)
       activity.pcm = []
       activity.response!.endInput()
-      const transcribe = async () => {
+      const transcribe = async (span?: ReturnType<Diagnostics["start"]>) => {
         const content = await activity.provider.transcribe(
           pcm,
           activity.controller.signal
@@ -630,7 +724,9 @@ export class VoiceConnection {
         if (!this.active(activity)) return
         activity.activity = await this.options.store.voice.commitUser(
           ...this.identity(activity),
-          content
+          content,
+          span?.correlation(activity.correlation?.requestId ?? randomUUID()) ??
+            activity.correlation
         )
         if (!this.active(activity)) return
         activity.userCommitted = true
@@ -646,8 +742,11 @@ export class VoiceConnection {
                 conversationId: this.options.grant.conversationId,
                 operationId: this.options.grant.sessionId,
                 messageId: activity.activity.userMessageId,
+                requestId: activity.correlation?.requestId,
               },
-              transcribe
+              transcribe,
+              activity.correlation,
+              (error) => this.activityDiagnosticFailure(activity, error)
             )
           : transcribe()
       )
@@ -660,11 +759,15 @@ export class VoiceConnection {
         control.lastFrame !== activity.outputSequence
       )
         throw new VoiceProviderError("provider_error")
-      activity.activity = await this.finalize(activity, () =>
-        this.options.store.voice.acknowledgePlayback(
-          ...this.identity(activity),
-          control.lastFrame
-        )
+      activity.activity = await this.finalize(
+        activity,
+        (correlation) =>
+          this.options.store.voice.acknowledgePlayback(
+            ...this.identity(activity),
+            control.lastFrame,
+            correlation
+          ),
+        "voice.playback"
       )
       if (!this.active(activity)) return
       activity.acknowledged = true
@@ -691,24 +794,27 @@ export class VoiceConnection {
     failure?: GenerationFailure
   ) {
     void this.finish(status, failure).catch(() => {
-      this.options.diagnostics?.count(
-        "voice.end",
-        "failed",
-        "dependency_unavailable"
-      )
+      // finish owns its diagnostic outcome; its rejected promise remains
+      // observable to Stop/close without counting the same attempt again.
     })
   }
   private async confirmSettlement(
-    result: NonNullable<VoiceConnection["settlementReceipt"]>
+    result: NonNullable<VoiceConnection["settlementReceipt"]>,
+    correlation?: RequestCorrelation
   ) {
     const g = this.options.grant
     await this.options.store.voice.requestEnd(
       g.accountId,
       g.conversationId,
-      g.sessionId
+      g.sessionId,
+      correlation
     )
     try {
-      await this.options.store.voice.settle(...this.owner(), result)
+      await this.options.store.voice.settle(
+        ...this.owner(),
+        result,
+        correlation
+      )
     } catch (error) {
       // Recovery may already have committed an immutable expiry result.
       if (!(error instanceof ConversationConflict)) throw error
@@ -719,10 +825,14 @@ export class VoiceConnection {
       )
       if (!["ended", "failed", "interrupted"].includes(state.status))
         throw error
-      await this.options.store.voice.settle(...this.owner(), {
-        status: state.status as "ended" | "failed" | "interrupted",
-        failureCode: state.failureCode ?? undefined,
-      })
+      await this.options.store.voice.settle(
+        ...this.owner(),
+        {
+          status: state.status as "ended" | "failed" | "interrupted",
+          failureCode: state.failureCode ?? undefined,
+        },
+        correlation
+      )
     }
   }
   private releaseSettlement() {
@@ -730,15 +840,33 @@ export class VoiceConnection {
     // Existing callers retain their original failure; later Stop/close sees proof.
     this.finishing = Promise.resolve()
     this.options.released()
-    this.options.diagnostics?.count("voice.end", "success")
   }
   /** Retry only durable confirmation after every owned resource joined successfully. */
   recoverSettlement(): Promise<void> {
     if (this.settlementRecovery) return this.settlementRecovery
     const receipt = this.settlementReceipt
     if (!receipt) return Promise.resolve()
-    this.settlementRecovery = this.confirmSettlement(receipt)
-      .then(() => this.releaseSettlement())
+    const recover = (correlation?: RequestCorrelation) =>
+      this.confirmSettlement(receipt, correlation)
+    const requestId = randomUUID()
+    this.settlementRecovery = (
+      this.options.diagnostics
+        ? this.options.diagnostics.run(
+            "voice.end",
+            {
+              requestId,
+              conversationId: this.options.grant.conversationId,
+              operationId: this.options.grant.sessionId,
+            },
+            (span) => recover(span.correlation(requestId)),
+            { requestId },
+            voiceDiagnosticFailure
+          )
+        : recover()
+    )
+      .then(() => {
+        this.releaseSettlement()
+      })
       .finally(() => {
         this.settlementRecovery = undefined
       })
@@ -758,6 +886,7 @@ export class VoiceConnection {
     }
     this.closing = true
     this.generation++
+    if (this.current && failureCode) this.current.failure ??= failureCode
     this.cancel(this.current)
     clearInterval(this.checkTimer)
     clearInterval(this.heartbeatTimer)
@@ -765,9 +894,23 @@ export class VoiceConnection {
     this.options.socket.off("message", this.receive)
     if (this.options.socket.readyState === WebSocket.OPEN)
       this.options.socket.close(status === "ended" ? 1000 : 1011)
+    const cleanup = this.options.diagnostics?.start(
+      "voice.end",
+      {
+        conversationId: this.options.grant.conversationId,
+        operationId: this.options.grant.sessionId,
+        requestId: this.options.grant.correlation?.requestId,
+      },
+      this.options.grant.correlation
+    )
+    const correlation =
+      cleanup?.correlation(
+        this.options.grant.correlation?.requestId ?? randomUUID()
+      ) ?? this.options.grant.correlation
     this.finishing = (async () => {
       const ending = this.options.store.voice.requestEnd(
-        ...(this.owner().slice(0, 3) as [string, string, string])
+        ...(this.owner().slice(0, 3) as [string, string, string]),
+        correlation
       )
       let terminate: NodeJS.Timeout | undefined
       try {
@@ -788,13 +931,20 @@ export class VoiceConnection {
         const receipt = { status, failureCode }
         try {
           if (results[1]!.status === "rejected") throw results[1]!.reason
-          await this.confirmSettlement(receipt)
+          await this.confirmSettlement(receipt, correlation)
         } catch (error) {
           // Only persistence remains: retrying this receipt cannot reopen owned I/O.
           this.settlementReceipt = receipt
           throw error
         }
         this.releaseSettlement()
+        cleanup?.finish()
+      } catch (error) {
+        cleanup?.finish(
+          "failed",
+          voiceDiagnosticFailure(error) ?? defaultDiagnosticFailure(error)
+        )
+        throw error
       } finally {
         clearTimeout(terminate)
         this.uncount()

@@ -19,12 +19,15 @@ export { loadVoiceConfig, type VoiceConfig } from "./voice-config.js"
 
 export {
   Diagnostics,
+  eventDiagnosticFields,
   createSafeLogger,
   metricsAuthorized,
   normalizedRoute,
   publicCorrelation,
   safeFailure,
+  defaultDiagnosticFailure,
   type DiagnosticSpan,
   type DiagnosticFields,
   type DiagnosticStage,
+  type DiagnosticFailure,
 } from "./diagnostics.js"

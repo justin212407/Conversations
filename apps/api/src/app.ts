@@ -243,8 +243,16 @@ export function createApi(
               requestId: request.id,
               conversationId: id,
             },
-            () =>
-              voice.start(accountId(request), id, uuid(body.clientRequestId)),
+            async (span) => {
+              const result = await voice.start(
+                accountId(request),
+                id,
+                uuid(body.clientRequestId),
+                span.correlation(request.id)
+              )
+              span.add({ operationId: result.session.operationId })
+              return result
+            },
             requestCorrelation(request)
           )
           return reply
@@ -271,7 +279,8 @@ export function createApi(
                 accountId(request),
                 ...scope(request.params),
                 request.headers.origin,
-                request.headers.authorization
+                request.headers.authorization,
+                requestCorrelation(request)
               )
             )
         }
@@ -283,7 +292,8 @@ export function createApi(
           object(request.body ?? {}, [])
           const session = await voice.end(
             accountId(request),
-            ...scope(request.params)
+            ...scope(request.params),
+            requestCorrelation(request)
           )
           return reply
             .code(session.status === "ending" ? 202 : 200)

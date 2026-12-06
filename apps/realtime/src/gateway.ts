@@ -5,6 +5,7 @@ import { Redis } from "ioredis"
 import {
   redisConnectionOptions,
   publicCorrelation,
+  eventDiagnosticFields,
   type Diagnostics,
   type DiagnosticSpan,
   type RealtimeConfig,
@@ -142,9 +143,9 @@ export function createGateway(options: {
   ) {
     const fields = {
       connectionId: connection.grant.connectionId,
-      conversationId: event.conversationId,
-      eventId: event.eventId,
-      requestId: event.correlation?.requestId,
+      ...(event.type === "message.snapshot"
+        ? {}
+        : eventDiagnosticFields(event)),
     }
     if (event.type === "message.snapshot") {
       options.diagnostics?.count("event.deliver")

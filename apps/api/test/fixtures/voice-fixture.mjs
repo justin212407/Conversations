@@ -50,14 +50,26 @@ export function fakeProvider(options = {}, hub) {
       transcriptions.push(item)
       const abort = () => {
         if (!options.ignoreAbort)
-          job.reject(new VoiceProviderError("interrupted"))
+          job.reject(
+            options.abortError
+              ? new globalThis.DOMException(
+                  "PRIVATE_ABORT_ERROR_CANARY",
+                  "AbortError"
+                )
+              : new VoiceProviderError("interrupted")
+          )
       }
       signal.addEventListener("abort", abort, { once: true })
       if (signal.aborted) abort()
       if (!options.holdAsr)
         queueMicrotask(() =>
           options.asrFailure
-            ? job.reject(new VoiceProviderError(options.asrFailure))
+            ? job.reject(
+                Object.assign(new VoiceProviderError(options.asrFailure), {
+                  message:
+                    options.asrFailureMessage ?? "PRIVATE_ASR_FAILURE_CANARY",
+                })
+              )
             : job.resolve(options.userText ?? "Repeat this.")
         )
       return job.promise.finally(() =>
@@ -154,6 +166,9 @@ export async function fixture(t, options = {}) {
     tokenSeconds: options.tokenSeconds,
     allowCloseFailure: options.allowCloseFailure,
     diagnostics: options.diagnostics,
+    realtime: options.realtime
+      ? (store, auth) => options.realtime(store, auth, redis)
+      : undefined,
     voice: (store, auth) =>
       createVoiceRelay({
         store,
@@ -189,8 +204,9 @@ export async function fixture(t, options = {}) {
     })
   }
   async function open(c, s, options = {}) {
-    const issued = (await ticket(c, s)).json()
-    const ws = new WebSocket(issued.url, { origin, ...options }),
+    const { issued: supplied, ...socketOptions } = options
+    const issued = supplied ?? (await ticket(c, s)).json()
+    const ws = new WebSocket(issued.url, { origin, ...socketOptions }),
       frames = [],
       audio = []
     clients.add(ws)

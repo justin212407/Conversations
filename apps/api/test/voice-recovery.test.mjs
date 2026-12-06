@@ -114,11 +114,11 @@ test("replaying a previously skipped request fences the active epoch before its 
     replayWaiting = false,
     skippedCalls = 0
   f.store.voice.registerActivity = async (...args) => {
-    if (args.at(-1) === blocker) {
+    if (args[4] === blocker) {
       waiting = true
       await blocked.promise
     }
-    if (args.at(-1) === skipped) {
+    if (args[4] === skipped) {
       skippedCalls++
       replayWaiting = true
       await replayed.promise

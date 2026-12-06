@@ -22,6 +22,7 @@ import { pino, type Logger } from "pino"
 import {
   requestCorrelationSchema,
   type RequestCorrelation,
+  type DomainEvent,
 } from "@conversations/shared"
 import type { ServiceConfig } from "./config.js"
 
@@ -42,6 +43,8 @@ const stages = [
   "voice.transcribe",
   "voice.finalize",
   "voice.end",
+  "voice.activity",
+  "voice.playback",
 ] as const
 export type DiagnosticStage = (typeof stages)[number]
 const failures = [
@@ -79,6 +82,23 @@ export type DiagnosticFields = Partial<
     string
   >
 >
+/** Only identities already present in a validated domain event are applicable. */
+export function eventDiagnosticFields(event: DomainEvent): DiagnosticFields {
+  return {
+    eventId: event.eventId,
+    conversationId: event.conversationId,
+    requestId: event.correlation?.requestId,
+    ...("message" in event.payload
+      ? { messageId: event.payload.message.id }
+      : {}),
+    ...("operation" in event.payload
+      ? { operationId: event.payload.operation.operationId }
+      : {}),
+    ...("session" in event.payload
+      ? { operationId: event.payload.session.operationId }
+      : {}),
+  }
+}
 const idKeys = new Set([
   "requestId",
   "conversationId",
@@ -118,6 +138,19 @@ export function safeFailure(value: unknown): DiagnosticFailure {
     (failures as readonly string[]).includes(value)
     ? (value as DiagnosticFailure)
     : "dependency_unavailable"
+}
+export function defaultDiagnosticFailure(error: unknown): DiagnosticFailure {
+  const status =
+    error && typeof error === "object" && "statusCode" in error
+      ? error.statusCode
+      : undefined
+  return status === 404
+    ? "inaccessible"
+    : status === 409
+      ? "conflict"
+      : status === 400 || status === 413
+        ? "invalid_input"
+        : "dependency_unavailable"
 }
 
 // Defense in depth for ALL logger calls, including framework and future callers.
@@ -444,7 +477,8 @@ export class Diagnostics {
     stage: DiagnosticStage,
     fields: DiagnosticFields,
     work: (span: ReturnType<Diagnostics["start"]>) => Promise<T>,
-    carrier?: RequestCorrelation
+    carrier?: RequestCorrelation,
+    classify?: (error: unknown) => DiagnosticFailure | undefined
   ): Promise<T> {
     const span = this.start(stage, fields, carrier)
     try {
@@ -452,20 +486,16 @@ export class Diagnostics {
       span.finish()
       return result
     } catch (error) {
-      const status =
-        error && typeof error === "object" && "statusCode" in error
-          ? error.statusCode
-          : undefined
-      span.finish(
-        "failed",
-        status === 404
-          ? "inaccessible"
-          : status === 409
-            ? "conflict"
-            : status === 400 || status === 413
-              ? "invalid_input"
-              : "dependency_unavailable"
-      )
+      let failure = defaultDiagnosticFailure(error)
+      if (classify) {
+        try {
+          const classified = classify(error)
+          if (classified !== undefined) failure = safeFailure(classified)
+        } catch {
+          /* classification is diagnostic only */
+        }
+      }
+      span.finish("failed", failure)
       throw error
     }
   }
