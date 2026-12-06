@@ -53,6 +53,8 @@ Execution begins only after reviewed PR #44 merged to main. Original #25 criteri
 
 Run the appropriate current-source combined container/browser/harness/privacy/audit gates, preserving actual platform/source pins, any inherited failures/warnings and the existing hosted billing-lock waiver. Do not weaken assertions or introduce provider/auth bypasses to manufacture a complete matrix. The parent owns isolated operators, refreshed PR media, actual separate-model review, final-head CI annotation inspection, normal merge and issue/epic checkbox reconciliation. Completed predecessor plans remain frozen; deployment/cutover and production security remain #26 and #24 respectively.
 
+The initial audit finds one real clean-runner configuration gap: the foundation job invokes the expanded real-browser integration glob without a browser installation step; the installer exists only in the later dependent frontend job. Correct this bounded prerequisite under the newly explicit per-job browser rule before considering CI/combined acceptance complete. Preserve both jobs' independent requirements and the exact repository Playwright version; introduce no new dependency, cloud credential or production browser override. Verify an actual empty owned browser cache fails before installation, then the pinned browser/system installation and native launch succeed, stating the Linux image/OS boundary precisely. Do not substitute a text-regex test for that bootstrap proof or claim hosted execution under the billing waiver.
+
 ## Follow-ups
 
 - Issue [#26](https://github.com/justin212407/Conversations/issues/26) — final deployed combined-flow, cutover and release evidence after feature verification.
