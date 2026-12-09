@@ -12,12 +12,12 @@ The root `package.json` still runs unfiltered `turbo build` and `turbo dev`. `tu
 
 `apps/widget/components/theme-provider.tsx` initializes the Convex client from `NEXT_PUBLIC_CONVEX_URL` at module scope. The widget uses the generated backend bindings and Convex document IDs through its TypeScript alias. The legacy app needs its own configuration for runtime operation. Keep its generated bindings, lockfile importers and dependency audit coverage.
 
-| Widget caller | Retained Convex interface |
-| --- | --- |
-| `widget-loading-screen.tsx` | `organizations.validate` checks the organization. `contactSessions.validate` returns validity and the session or a reason. |
-| `widget-auth-screen.tsx` | `contactSessions.create` returns a Convex contact-session ID and computes a 24-hour expiry server-side. |
-| `widget-selection-screen.tsx` | `conversations.create` returns a Convex conversation ID and initializes the support thread. |
-| `widget-chat-screen.tsx` | `conversations.getOne` returns ID, status and thread ID. `messages.getMany` returns the paginated agent message shape. `messages.create` admits a prompt through the legacy pending-recovery and generation path. |
+| Widget caller                 | Retained Convex interface                                                                                                                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `widget-loading-screen.tsx`   | `organizations.validate` checks the organization. `contactSessions.validate` returns validity and the session or a reason.                                                                                        |
+| `widget-auth-screen.tsx`      | `contactSessions.create` returns a Convex contact-session ID and computes a 24-hour expiry server-side.                                                                                                           |
+| `widget-selection-screen.tsx` | `conversations.create` returns a Convex conversation ID and initializes the support thread.                                                                                                                       |
+| `widget-chat-screen.tsx`      | `conversations.getOne` returns ID, status and thread ID. `messages.getMany` returns the paginated agent message shape. `messages.create` admits a prompt through the legacy pending-recovery and generation path. |
 
 The [merged compatibility record](../plans/security-schema-legacy.md) reports passing offline backend types and fixtures, 23 inherited shared UI diagnostics and a widget typecheck/build failure at `apps/widget/modules/widget/ui/components/widget-footer.tsx` (TS2367). This source audit does not rerun those checks. The current widget build and any narrowly scoped repair need separate verification. `pnpm legacy:test` covers backend compatibility with local fixtures. Widget verification should use isolated synthetic build configuration and the exact source under review.
 

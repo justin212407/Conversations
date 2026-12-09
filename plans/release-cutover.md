@@ -1,6 +1,11 @@
 ---
 status: planned
-depends: [database-transaction-ownership, lifecycle-evidence-reconciliation, security-schema-legacy]
+depends:
+  [
+    database-transaction-ownership,
+    lifecycle-evidence-reconciliation,
+    security-schema-legacy,
+  ]
 specs:
   - specs/architecture.md
   - specs/behaviors/dependency-security.md
