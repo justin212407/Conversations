@@ -1,6 +1,11 @@
 ---
 status: planned
-depends: [service-foundation, production-transport-validation, lifecycle-evidence-reconciliation]
+depends:
+  [
+    service-foundation,
+    production-transport-validation,
+    lifecycle-evidence-reconciliation,
+  ]
 specs:
   - specs/architecture.md
   - specs/behaviors/service-foundation.md
