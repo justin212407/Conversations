@@ -1,0 +1,41 @@
+---
+status: planned
+depends: [observability-voice-completion, lifecycle-voice-completion]
+specs:
+  - specs/behaviors/observability.md
+  - specs/architecture.md
+awaits:
+  - "A reviewed deployed candidate with verified zero-charge hosting, domains, private-network boundaries and secret references."
+issues: [24, 26]
+---
+
+# Plan: Verify deployed observability and security
+
+## Scope
+
+Use the completed local diagnostics to verify the two remaining production criteria of #24 alongside #26 deployment. The current deliverable is the [source-pinned readiness report](../docs/production-observability-readiness.md), produced by the separately requested read-only GPT-6.1 Sol CLI. This plan does not add instrumentation, change runtime behavior or claim deployed acceptance.
+
+## Approach
+
+1. Agree the candidate revision/artifacts, endpoint/reachability map, TLS/private exceptions, ingress redaction, secret references, operator access and retention policy.
+2. Coordinate deployment under #26; its execution supplies the environment needed for #24 verification.
+3. Verify public HTTPS and both WSS routes, exact origins, authorization, private transport and external log/secret boundaries on that environment.
+4. Verify authenticated metrics, collector access/retention, text/voice correlation, controlled outage, bounded shutdown and durable restart/recovery.
+5. Record redacted source-pinned receipts and reconcile #24 before the final #26/#15 release closure. Historical local checks remain separately identified.
+
+## Validation
+
+- [x] Actual separate read-only CLI investigation completed and report is saved with source-pinned references.
+- [x] Required production checks are separated from completed local instrumentation and no circular dependency on #24 closure is introduced.
+- [ ] Deployment inputs, private boundaries, secret references, ingress redaction and operational retention/restore policy are documented for an actual candidate.
+- [ ] Public HTTPS/WSS, origin/account/ticket enforcement and private network/secret-store behavior pass on the deployed candidate.
+- [ ] Metrics/collector access, diagnostic privacy, outage, shutdown and text/voice recovery evidence pass on that candidate.
+- [ ] Reviewed production receipts satisfy both remaining #24 criteria and link into #26 final acceptance.
+
+## Notes
+
+Base39757767249e574fd7ba4ca3e25afaec3f209126. CLI performed source reads only, with no builds, tests, Docker, provider calls, credentials, cloud operations or file edits. Parent transcribed the report and authored this plan afterward. No PR field or done status is claimed. Existing Convex data and runtime settings remain untouched; strict zero expenditure remains required.
+
+## Follow-ups
+
+Tracked as #24 production security/observability and #26 deployment/release evidence; epic #15 stays open.
