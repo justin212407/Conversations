@@ -4,11 +4,11 @@ This runbook describes the committed Slice 1 local runtime. It has been audited 
 
 ## Choose the intended entry point
 
-| Entry point | What runs | What it establishes |
-| --- | --- | --- |
-| `docker compose … up -d postgres redis` | Persistent PostgreSQL and Redis only | Infrastructure; no application or migrations |
-| `docker compose … up --build -d` | Dependencies, one-shot migration, API, worker and realtime | Backend foundation; no frontend |
-| `docker compose … --profile frontend up --build -d` | Backend plus Next development server | Complete local app entry point, requiring real owner Clerk configuration for sign-in |
+| Entry point                                              | What runs                                                              | What it establishes                                                                    |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `docker compose … up -d postgres redis`                  | Persistent PostgreSQL and Redis only                                   | Infrastructure; no application or migrations                                           |
+| `docker compose … up --build -d`                         | Dependencies, one-shot migration, API, worker and realtime             | Backend foundation; no frontend                                                        |
+| `docker compose … --profile frontend up --build -d`      | Backend plus Next development server                                   | Complete local app entry point, requiring real owner Clerk configuration for sign-in   |
 | `pnpm services:regression` / `pnpm workspace:regression` | Private verifier-owned stacks and synthetic signed identities/provider | Portable deterministic service/browser evidence; not owner Clerk sign-in or live voice |
 
 The default Gemini worker has no usable provider without its server key. Set `TEXT_PROVIDER=deterministic` for credential-free development readiness. This development provider is distinct from the regression gate's privately mounted test fixture. Leave the Google key empty to disable new voice admission. Do not run live text/voice merely to establish infrastructure health.
