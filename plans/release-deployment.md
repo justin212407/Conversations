@@ -1,0 +1,58 @@
+---
+status: planned
+depends: [service-foundation, production-transport-validation, lifecycle-evidence-reconciliation]
+specs:
+  - specs/architecture.md
+  - specs/behaviors/service-foundation.md
+  - specs/behaviors/observability.md
+awaits:
+  - "Owner-accessible deployment target with verified zero-charge capacity for the accepted topology; Railway signup/access unavailable and documented Free limits do not fit the direct service mapping."
+  - "Parent acceptance of bounded production packaging/configuration seam before editing Docker, Compose or runtime files."
+issues: [26]
+---
+
+# Plan: Release deployment preparation and evidence
+
+## Scope
+
+Prepare production packaging and provider-neutral configuration for the existing separate web/API/worker/realtime services, then verify an authorized deployment. Railway remains the initial target. The current deliverable is the source-pinned [readiness investigation](../docs/deployment-readiness.md); no runtime behavior or architecture change is accepted through this document. Parent owns release integration and acceptance. Cutover/data-retirement and production-observability work remain with their assigned owners.
+
+## Implements
+
+- Architecture: independently runnable services, explicit migrations, durable PostgreSQL/Redis operations and honest deployment evidence.
+- Service foundation: dependency readiness, safe configuration and bounded shutdown.
+- Observability: production HTTPS/WSS, explicit private transport, untrusted forwarded headers by default and secret-safe operational evidence.
+
+## Approach
+
+1. Review the readiness document's exact configuration matrix, cost/capacity blockers and proposed packaging seam. Record acceptance before implementation; any newly required behavioral policy must first enter the owning spec through parent review.
+2. After seam acceptance, add a production Next build/start image and explicit backend target/release configuration using synthetic public variables. Preserve local Compose behavior and secret exclusion. Assess dual-stack private-network compatibility without assuming a URL query changes Redis options.
+3. Run coordinated local image/configuration checks. Establish migrator ordering, port bindings, readiness, drain budgets and persistent-volume expectations without provisioning resources.
+4. Resolve target access and zero-charge feasibility before any deployment action. Separately approve required domain/Clerk and secret-store configuration; retain existing authorized Gemini free-tier boundary.
+5. Deploy the reviewed artifacts only after gates clear. Record real TLS/WSS/private connectivity, release/migration/health/drain and persistence evidence, coordinated with cutover and production-observability owners.
+
+## Validation
+
+- [x] Source-pinned readiness report maps runtime units, environment contracts, migrations, persistence, health/drain and transport gaps to actual files.
+- [x] Current primary Railway sources distinguish recurring free allowance from time-bounded trial and identify service/volume constraints without promising a free architecture.
+- [ ] Parent accepts the bounded packaging/configuration seam and any required specification amendment.
+- [ ] Production web and explicit backend artifacts build and start under synthetic configuration; no secrets enter images or browser bundles.
+- [ ] Release configuration gates API/worker on successful explicit migration and documents rollback compatibility, private addressing and termination grace.
+- [ ] Owner-accessible target and actual entitlements prove the accepted deployment can proceed within the strict zero-expenditure constraint.
+- [ ] Actual deployed HTTPS/WSS, private transport, scoped secrets, readiness/drain and durable recovery evidence is recorded at the reviewed source/image revision.
+- [ ] Parent reconciles #26 and remaining #24 evidence with cutover/observability owners; no configuration-only result is reported as deployment success.
+
+## Risks / unknowns
+
+- Direct six-service/two-volume topology exceeds documented Railway Free limits. Trial capacity/time limits are not an accepted workaround.
+- Production frontend packaging is absent; current frontend Docker stage is development-only.
+- Private address-family compatibility, actual proxy behavior and provider outbound availability require target evidence.
+- Existing local lifecycle verification does not establish cloud persistence, backup restore, authentication domains or deployed diagnostics.
+
+## Notes
+
+Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`. Only documentation and this plan are changed. No owner environment/credentials, cloud account, AWS configuration, live inference, microphone or Convex operations were accessed. The plan remains planned with explicit external awaits; completed investigation checkboxes do not close deployment work.
+
+## Follow-ups
+
+Tracked as: #26 deployment gates and the parent-owned cutover/production-observability work. No completed predecessor plan is modified.
