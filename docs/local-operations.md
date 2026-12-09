@@ -127,7 +127,7 @@ For readiness failures, distinguish dependency connectivity, pending/mismatched 
 docker compose --env-file "$LOCAL_ENV" -p "$LOCAL_PROJECT" -f docker-compose.yml --profile frontend down
 ```
 
-This stops/removes this project's containers/network and retains named volumes. `down --volumes` destroys its PostgreSQL/Redis data; use it only after explicit owner choice and verified backup where needed. Do not perform global prune. Ask whether the owner wants the successfully created local resources retained or cleaned up after any actual rehearsal.
+This stops/removes this project's containers/network and retains named volumes. `down --volumes` destroys its PostgreSQL/Redis data; use it only after explicit owner choice and verified backup where needed. Do not perform global prune. Retain owner state and record the owned resources after a rehearsal. Clean up only fixtures explicitly designated disposable; preserve other resources and avoid global prune.
 
 ## Evidence still required
 

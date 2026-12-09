@@ -37,7 +37,7 @@ The accepted architecture's persistent local Compose dependencies and independen
 
 ## Risks / unknowns
 
-Default Compose names, tags and ports are shared defaults, not automatic per-worktree isolation. Complete app acceptance needs owner Clerk configuration; live Gemini is separately authorized evidence and is not required for deterministic local checks. No Docker start, install, build, port binding, secret access or provider call is authorized by this audit. The release owner controls those checks and deployment configuration seams.
+Default Compose names, tags and ports are shared defaults, not automatic per-worktree isolation. Complete app acceptance needs owner Clerk configuration; live Gemini is separately authorized evidence and is not required for deterministic local checks. No Docker start, install, build, port binding, secret access or provider call was performed in this audit. The parent coordinates those checks and deployment configuration seams within the standing authorized scope.
 
 ## Notes
 
