@@ -38,7 +38,7 @@ Coordinate local Compose and deployed verification with the work that owns those
 
 - [x] Exact-head product build and development task graphs exclude widget and backend tasks and work without Convex configuration.
 - [x] Retained widget and backend have an explicit disposition with current offline checks, including a recorded widget build result and any inherited diagnostics.
-- [ ] A dedicated fresh PostgreSQL database passes migration and readiness, starts with empty history, and retains new writes across service restart.
+- [x] A dedicated fresh PostgreSQL database passes migration and readiness, starts with empty history, and retains new writes across service restart.
 - [ ] Release evidence records the deployed HTTPS/WSS voice/text lifecycle, proxy and private-network behavior, secret handling, and production diagnostics.
 
 ## Risks / unknowns
