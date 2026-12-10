@@ -13,11 +13,14 @@ issues: [24, 26]
 
 ## Scope
 
-Use the completed local diagnostics to verify the two remaining production criteria of #24 alongside #26 deployment. The current deliverable is the [source-pinned readiness report](../docs/production-observability-readiness.md), produced by the separately requested read-only GPT-6.1 Sol CLI. This plan does not add instrumentation, change runtime behavior or claim deployed acceptance.
+Use the completed local diagnostics to verify the two remaining production criteria of #24 alongside #26 deployment.
+The read-only audit baseline is the [source-pinned readiness report](../docs/production-observability-readiness.md), produced by the separately requested read-only GPT-6.1 Sol CLI.
+The operator checklists and redacted receipt templates live in the [production security and observability acceptance runbook](../docs/observability.md#production-security-and-observability-acceptance).
+This plan does not add instrumentation, change runtime behavior or claim deployed acceptance.
 
 ## Approach
 
-1. Agree the candidate revision/artifacts, endpoint/reachability map, TLS/private exceptions, ingress redaction, secret references, operator access and retention policy.
+1. Agree the candidate revision/artifacts, endpoint/reachability map, TLS/private exceptions, ingress redaction, secret references, operator access and retention policy using the [production security and observability acceptance runbook](../docs/observability.md#production-security-and-observability-acceptance).
 2. Coordinate deployment under #26; its execution supplies the environment needed for #24 verification.
 3. Verify public HTTPS and both WSS routes, exact origins, authorization, private transport and external log/secret boundaries on that environment.
 4. Verify authenticated metrics, collector access/retention, text/voice correlation, controlled outage, bounded shutdown and durable restart/recovery.

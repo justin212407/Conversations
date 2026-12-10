@@ -35,3 +35,8 @@ Runbook drafting, cutover/widget work and production configuration preparation c
 Required inputs are existing Railway access, confirmed $0 capacity, domains/ingress topology, existing secret references, private-network boundaries, retention/restore policy and an authorized acceptance operator. Railway access is unavailable; deployed proof is therefore genuinely blocked. No target switch, paid fallback, new resources or credentials is implied. Historical free-provider acceptance does not guarantee current free quota.
 
 Repository read-only commands used included `git rev-parse --show-toplevel HEAD`, `git status --short`, `git ls-tree -r --name-only 39757767249e574fd7ba4ca3e25afaec3f209126`, `git show 39757767249e574fd7ba4ca3e25afaec3f209126:<path> | nl -ba`, targeted `sed -n` ranges, `rg --files`, `rg -n`, `wc -l` and `head`. No files changed.
+
+## Acceptance runbook cross-reference
+
+The operator checklists and redacted receipt templates covering items 1 through 7 above now live in [Production security and observability acceptance](./observability.md#production-security-and-observability-acceptance).
+All deployed acceptance items remain unchecked and unverified until executed against an actual deployed `#26` candidate.
