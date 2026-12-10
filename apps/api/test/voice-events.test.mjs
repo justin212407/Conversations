@@ -58,7 +58,7 @@ async function realtimeReceiver(t, f, config, diagnostics, conversationId) {
     server,
     config,
     diagnostics,
-    redisUrl: process.env.TEST_REDIS_URL,
+    redisUrl: process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:56379",
   })
   let ws, closing
   const frames = []
@@ -150,6 +150,7 @@ test("voice history and session events publish in durable order while diagnostic
     s = admitted.json().sessionId
   const receiver = f.redis.duplicate({ lazyConnect: true }),
     events = []
+  t.after(() => receiver.disconnect())
   receiver.on("error", () => {})
   await receiver.connect()
   receiver.on("message", (_channel, encoded) =>
