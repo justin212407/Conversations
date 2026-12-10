@@ -12,7 +12,6 @@ specs:
   - specs/behaviors/observability.md
 awaits:
   - "Owner-accessible deployment target with verified zero-charge capacity for the accepted topology; Railway signup/access unavailable and documented Free limits do not fit the direct service mapping."
-  - "Coordinator execution of static packaging tests, lint and synthetic Docker build/startup verification for the prepared web and services targets."
 issues: [26]
 ---
 
