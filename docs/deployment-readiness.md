@@ -83,7 +83,6 @@ Do not silently change runtime defaults without target evidence and acceptance.
 
 This document, [release plan](../plans/release-deployment.md), the production `web` target in `Dockerfile` and the static packaging checks in `scripts/test/deployment-packaging.test.mjs` prepare the bounded packaging seam without modifying local Compose dev targets or backend runtime defaults.
 No cloud account, provider key, Clerk secret, microphone, Convex access or inference is required for this preparation.
-Synthetic Docker builds, container startup checks and lint/test verification remain to be executed by the coordinator before marking packaging verified.
 
 Actual deployment still needs owner-accessible target authorization, verified no-charge capacity for the accepted topology, approved domains and Clerk instance configuration, existing authorized provider credentials supplied through a secret store, and approved internal/metrics credentials if absent.
 Do not ask for secrets in chat.
@@ -91,6 +90,10 @@ Access alone does not resolve the documented service/volume mismatch.
 New infrastructure/secret creation remains gated.
 The cutover owner owns fresh-data and retirement operations; no legacy data has been read or mutated here.
 
-Validation performed: source/configuration inspection, current public primary-document research and static packaging preparation (`Dockerfile` and `scripts/test/deployment-packaging.test.mjs`).
-No install, build, Docker process, live login, provider call, cloud mutation or production test was run during this authoring pass.
-#26 and #24's deployed criteria remain unverified.
+Validation performed on local `colima` (`29.5.2`) at this branch head:
+
+- `node --test scripts/test/deployment-packaging.test.mjs` (5/5 static packaging tests pass) and `pnpm services:gate-lint` (0 warnings).
+- `docker build --target services` built cleanly; `id` confirmed non-root `uid=1000(node)`.
+- `docker build --target web` with synthetic public args (`NEXT_PUBLIC_API_URL=https://api.example.invalid` and synthetic base64 Clerk publishable key) built Next.js 16.4.5 production output cleanly (10/10 routes); `id` confirmed non-root `uid=1000(node)`, `docker inspect` confirmed only `NODE_ENV=production`, `HOST`, `PORT`, `NEXT_TELEMETRY_DISABLED`, and the 4 `NEXT_PUBLIC_*` vars (zero server secrets).
+- Isolated container smoke test on `127.0.0.1:4399 -> PORT=3100` with synthetic runtime `CLERK_SECRET_KEY=sk_test_synthetic_placeholder` returned `HTTP/1.1 200 OK` on `/sign-in` with zero secret leakage in the rendered HTML; temporary container and `conversations-p3-verify-*` tags were removed afterward.
+- No live login, provider call, cloud mutation, or production deployment test was run; `#26` and `#24` deployed criteria remain unverified.

@@ -41,7 +41,7 @@ Prepare production packaging and provider-neutral configuration for the existing
 - [x] Source-pinned readiness report maps runtime units, environment contracts, migrations, persistence, health/drain and transport gaps to actual files.
 - [x] Current primary Railway sources distinguish recurring free allowance from time-bounded trial and identify service/volume constraints without promising a free architecture.
 - [ ] Parent accepts the bounded packaging/configuration seam and any required specification amendment.
-- [ ] Production web and explicit backend artifacts build and start under synthetic configuration; no secrets enter images or browser bundles.
+- [x] Production web and explicit backend artifacts build and start under synthetic configuration; no secrets enter images or browser bundles.
 - [ ] Release configuration gates API/worker on successful explicit migration and documents rollback compatibility, private addressing and termination grace.
 - [ ] Owner-accessible target and actual entitlements prove the accepted deployment can proceed within the strict zero-expenditure constraint.
 - [ ] Actual deployed HTTPS/WSS, private transport, scoped secrets, readiness/drain and durable recovery evidence is recorded at the reviewed source/image revision.
@@ -51,17 +51,18 @@ Prepare production packaging and provider-neutral configuration for the existing
 
 - Direct six-service/two-volume topology exceeds documented Railway Free limits.
   Trial capacity/time limits are not an accepted workaround.
-- Production `web` Docker packaging (`web-builder` and `web` stages in `Dockerfile`) and static checks (`scripts/test/deployment-packaging.test.mjs`) are authored, but synthetic Docker build and runtime startup checks have not yet been executed.
+- Production `web` Docker packaging (`web-builder` and `web` stages in `Dockerfile`) and static checks (`scripts/test/deployment-packaging.test.mjs`) passed local synthetic `colima` builds and non-root `/sign-in` smoke startup; cloud target build/rollout remains unrun.
 - Private address-family compatibility (`redisConnectionOptions` in `packages/service-runtime/src/config.ts` omits `family` and query forwarding), actual proxy behavior and provider outbound availability require target evidence.
 - Existing local lifecycle verification does not establish cloud persistence, backup restore, authentication domains or deployed diagnostics.
 
 ## Notes
 
 Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`.
-Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs`.
+Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs` (5/5 pass, `services:gate-lint` 0 warnings).
+Synthetic local `colima` Docker builds for `--target services` and `--target web` passed as non-root `uid=1000(node)` with zero embedded secrets, and `/sign-in` returned `HTTP/1.1 200 OK` on custom `PORT=3100` without leaking synthetic runtime secrets.
 Backend runtime defaults (including `redisConnectionOptions`) and `docker-compose.yml` were left unchanged.
 No owner environment/credentials, cloud account, AWS configuration, live inference, microphone or Convex operations were accessed.
-The plan remains planned with explicit external awaits and unchecked verification gates until synthetic container checks and authorized deployment evidence are recorded.
+The plan remains planned with explicit external awaits and unchecked deployment/cloud verification gates until authorized zero-charge hosting and deployed evidence are recorded.
 
 ## Follow-ups
 
