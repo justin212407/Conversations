@@ -6,49 +6,9 @@ import { URL } from "node:url"
 const readRepoFile = (relativePath) =>
   readFileSync(new URL("../../" + relativePath, import.meta.url), "utf8")
 
-function parseDockerfileStages(content) {
-  const logicalLines = []
-  let buffer = ""
-  for (const rawLine of content.split(/\r?\n/)) {
-    const trimmed = rawLine.trim()
-    if (!buffer && (!trimmed || trimmed.startsWith("#"))) continue
-    if (trimmed.endsWith("\\")) {
-      buffer += trimmed.slice(0, -1).trimEnd() + " "
-      continue
-    }
-    logicalLines.push((buffer + trimmed).trim())
-    buffer = ""
-  }
-  if (buffer.trim()) logicalLines.push(buffer.trim())
-
-  const stages = []
-  let current = null
-  for (const line of logicalLines) {
-    const match = /^([A-Z]+)\s+([\s\S]+)$/i.exec(line)
-    if (!match) continue
-    const keyword = match[1].toUpperCase()
-    const value = match[2].trim()
-    if (keyword === "FROM") {
-      const fromMatch = /^(.+?)(?:\s+AS\s+([A-Za-z0-9._-]+))?$/i.exec(value)
-      assert.ok(fromMatch, "Expected valid FROM instruction: " + line)
-      current = {
-        from: fromMatch[1].trim(),
-        name: fromMatch[2]?.toLowerCase() ?? null,
-        instructions: [],
-      }
-      stages.push(current)
-      continue
-    }
-    if (current) {
-      current.instructions.push({ keyword, value, raw: line })
-    }
-  }
-  return stages
-}
-
-function parseAssignments(stage, keyword) {
+function parseAssignments(instructions, keyword) {
   const entries = []
-  for (const instruction of stage.instructions) {
+  for (const instruction of instructions) {
     if (instruction.keyword !== keyword) continue
     const tokens = instruction.value.split(/\s+/).filter(Boolean)
     if (keyword === "ENV" && tokens.length >= 2 && !tokens[0].includes("=")) {
@@ -72,10 +32,73 @@ function parseAssignments(stage, keyword) {
   return entries
 }
 
+function parseDockerfileStages(content) {
+  const logicalLines = []
+  let buffer = ""
+  for (const rawLine of content.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed || trimmed.startsWith("#")) continue
+    if (trimmed.endsWith("\\")) {
+      buffer += trimmed.slice(0, -1).trimEnd() + " "
+      continue
+    }
+    logicalLines.push((buffer + trimmed).trim())
+    buffer = ""
+  }
+  if (buffer.trim()) logicalLines.push(buffer.trim())
+
+  const globalArgInstructions = []
+  const stages = []
+  let current = null
+  for (const line of logicalLines) {
+    const match = /^([A-Z]+)\s+([\s\S]+)$/i.exec(line)
+    if (!match) continue
+    const keyword = match[1].toUpperCase()
+    const value = match[2].trim()
+    if (keyword === "FROM") {
+      const fromMatch = /^(.+?)(?:\s+AS\s+([A-Za-z0-9._-]+))?$/i.exec(value)
+      assert.ok(fromMatch, "Expected valid FROM instruction: " + line)
+      current = {
+        from: fromMatch[1].trim(),
+        name: fromMatch[2]?.toLowerCase() ?? null,
+        instructions: [],
+      }
+      stages.push(current)
+      continue
+    }
+    if (!current) {
+      if (keyword === "ARG") {
+        globalArgInstructions.push({ keyword, value, raw: line })
+      }
+      continue
+    }
+    current.instructions.push({ keyword, value, raw: line })
+  }
+  return {
+    globalArgs: parseAssignments(globalArgInstructions, "ARG"),
+    stages,
+  }
+}
+
 function findStage(stages, name) {
   const stage = stages.find((candidate) => candidate.name === name)
   assert.ok(stage, `Expected Dockerfile stage "${name}"`)
   return stage
+}
+
+function envMap(stage) {
+  return new Map(
+    parseAssignments(stage.instructions, "ENV").map((entry) => [
+      entry.name,
+      entry.value,
+    ])
+  )
+}
+
+function lastUser(stage) {
+  return stage.instructions
+    .filter((instruction) => instruction.keyword === "USER")
+    .at(-1)?.value
 }
 
 const FORBIDDEN_SECRET_NAMES = [
@@ -95,7 +118,7 @@ const EXPECTED_PUBLIC_WEB_ARGS = [
 ]
 
 test("Dockerfile defines explicit services, frontend dev, and production web stages", () => {
-  const stages = parseDockerfileStages(readRepoFile("Dockerfile"))
+  const { stages } = parseDockerfileStages(readRepoFile("Dockerfile"))
   const names = stages.map((stage) => stage.name)
 
   assert.ok(names.includes("base"))
@@ -105,26 +128,13 @@ test("Dockerfile defines explicit services, frontend dev, and production web sta
   assert.ok(names.includes("web"))
 
   const services = findStage(stages, "services")
-  const servicesEnvs = parseAssignments(services, "ENV")
-  assert.ok(
-    servicesEnvs.some(
-      (entry) => entry.name === "NODE_ENV" && entry.value === "production"
-    )
-  )
-  assert.ok(
-    services.instructions.some(
-      (instruction) =>
-        instruction.keyword === "USER" && instruction.value === "node"
-    )
-  )
+  const servicesEnv = envMap(services)
+  assert.equal(servicesEnv.get("NODE_ENV"), "production")
+  assert.equal(lastUser(services), "node")
 
   const frontend = findStage(stages, "frontend")
-  const frontendEnvs = parseAssignments(frontend, "ENV")
-  assert.ok(
-    frontendEnvs.some(
-      (entry) => entry.name === "NODE_ENV" && entry.value === "development"
-    )
-  )
+  const frontendEnv = envMap(frontend)
+  assert.equal(frontendEnv.get("NODE_ENV"), "development")
   assert.ok(
     frontend.instructions.some(
       (instruction) =>
@@ -134,41 +144,19 @@ test("Dockerfile defines explicit services, frontend dev, and production web sta
 })
 
 test("Dockerfile final stage is the non-root production web target, not frontend dev", () => {
-  const stages = parseDockerfileStages(readRepoFile("Dockerfile"))
+  const { stages } = parseDockerfileStages(readRepoFile("Dockerfile"))
   const lastStage = stages.at(-1)
   assert.ok(lastStage)
   assert.equal(lastStage.name, "web")
   assert.notEqual(lastStage.name, "frontend")
 
-  const envs = parseAssignments(lastStage, "ENV")
-  assert.ok(
-    envs.some(
-      (entry) => entry.name === "NODE_ENV" && entry.value === "production"
-    )
-  )
-  assert.ok(
-    !envs.some(
-      (entry) => entry.name === "NODE_ENV" && entry.value === "development"
-    )
-  )
-  assert.ok(
-    envs.some((entry) => entry.name === "HOST" && entry.value === "0.0.0.0")
-  )
-  assert.ok(
-    envs.some((entry) => entry.name === "PORT" && entry.value === "3000")
-  )
-  assert.ok(
-    envs.some(
-      (entry) => entry.name === "NEXT_TELEMETRY_DISABLED" && entry.value === "1"
-    )
-  )
+  const webEnv = envMap(lastStage)
+  assert.equal(webEnv.get("NODE_ENV"), "production")
+  assert.equal(webEnv.get("HOST"), "0.0.0.0")
+  assert.equal(webEnv.get("PORT"), "3000")
+  assert.equal(webEnv.get("NEXT_TELEMETRY_DISABLED"), "1")
+  assert.equal(lastUser(lastStage), "node")
 
-  assert.ok(
-    lastStage.instructions.some(
-      (instruction) =>
-        instruction.keyword === "USER" && instruction.value === "node"
-    )
-  )
   const cmds = lastStage.instructions.filter(
     (instruction) => instruction.keyword === "CMD"
   )
@@ -180,13 +168,21 @@ test("Dockerfile final stage is the non-root production web target, not frontend
 })
 
 test("Dockerfile production web stages accept only public NEXT_PUBLIC_* build args and exclude secrets and unrelated packages", () => {
-  const dockerfile = readRepoFile("Dockerfile")
-  const stages = parseDockerfileStages(dockerfile)
+  const { globalArgs, stages } = parseDockerfileStages(
+    readRepoFile("Dockerfile")
+  )
   const webBuilder = findStage(stages, "web-builder")
   const web = findStage(stages, "web")
 
+  for (const secret of FORBIDDEN_SECRET_NAMES) {
+    assert.ok(
+      !globalArgs.some((entry) => entry.name === secret),
+      `Dockerfile global ARG must never declare secret "${secret}"`
+    )
+  }
+
   for (const stage of [webBuilder, web]) {
-    const args = parseAssignments(stage, "ARG")
+    const args = parseAssignments(stage.instructions, "ARG")
     assert.deepEqual(
       args.map((entry) => entry.name),
       EXPECTED_PUBLIC_WEB_ARGS
@@ -222,8 +218,8 @@ test("Dockerfile production web stages accept only public NEXT_PUBLIC_* build ar
 
   for (const stage of stages) {
     const declaredNames = [
-      ...parseAssignments(stage, "ARG"),
-      ...parseAssignments(stage, "ENV"),
+      ...parseAssignments(stage.instructions, "ARG"),
+      ...parseAssignments(stage.instructions, "ENV"),
     ].map((entry) => entry.name)
     for (const secret of FORBIDDEN_SECRET_NAMES) {
       assert.ok(
@@ -258,6 +254,29 @@ test("Dockerfile production web stages accept only public NEXT_PUBLIC_* build ar
   assert.ok(
     webCopies.some((copy) => copy.value.includes("/app/apps/web/.next"))
   )
+})
+
+test("Dockerfile parser handles global ARGs, continuation comments, and final USER ordering", () => {
+  const parsed = parseDockerfileStages(
+    [
+      "ARG BASE_TAG=22-bookworm-slim",
+      "FROM node:${BASE_TAG} AS app",
+      "ENV FIRST=1 \\",
+      "    # comment inside continuation",
+      "    SECOND=2",
+      "USER node",
+      "USER root",
+    ].join("\n")
+  )
+  assert.deepEqual(
+    parsed.globalArgs.map((entry) => entry.name),
+    ["BASE_TAG"]
+  )
+  const app = findStage(parsed.stages, "app")
+  const appEnv = envMap(app)
+  assert.equal(appEnv.get("FIRST"), "1")
+  assert.equal(appEnv.get("SECOND"), "2")
+  assert.equal(lastUser(app), "root")
 })
 
 test("docker-compose.yml explicitly targets services and frontend dev stages", () => {
