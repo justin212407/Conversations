@@ -147,7 +147,7 @@ Database (`DATABASE_URL`) and Redis (`REDIS_URL`) URLs do not universally enforc
 | Trace collector and UIs      | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, Jaeger/Prometheus UI                  | Private / operator-only        | `<HTTPS or private network>`       | Services (ingest); operators (UI auth)            | `OBSERVABILITY_ALLOW_PRIVATE_HTTP=<false or true; justify boundary>` |
 
 - [ ] Public exposure is limited to Web HTTPS, API HTTPS + `/v1/voice/audio` WSS, and Realtime `/v1/connect` WSS.
-- [ ] API internal routes (`/internal/realtime/*`), worker health, PostgreSQL, Redis, `/metrics`, and collector endpoints are unreachable from the public internet.
+- [ ] API internal routes (`/internal/realtime/*`), service health routes (`/health/live` and `/health/ready` for API, worker, and realtime), PostgreSQL, Redis, `/metrics`, and collector endpoints are unreachable from the public internet (with health probes restricted to platform/private callers).
 - [ ] Any `REALTIME_ALLOW_PRIVATE_HTTP=true` or `OBSERVABILITY_ALLOW_PRIVATE_HTTP=true` setting is explicitly recorded above with the concrete private-network boundary that justifies it.
 
 ### Public TLS, proxy, CORS, authorization, and WebSocket tickets
