@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { auditReport } from "../regression/audit.mjs"
+import { childEnvironment } from "../regression/runtime.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
@@ -20,7 +22,8 @@ const extractTurboFilters = (script) => {
 }
 
 const runTurboDry = (task, filters) => {
-  const turboBin = path.join(root, "node_modules", ".bin", "turbo")
+  const turboName = process.platform === "win32" ? "turbo.cmd" : "turbo"
+  const turboBin = path.join(root, "node_modules", ".bin", turboName)
   const raw = execFileSync(
     turboBin,
     [
@@ -33,24 +36,29 @@ const runTurboDry = (task, filters) => {
       cwd: root,
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...childEnvironment(),
         TURBO_TELEMETRY_DISABLED: "1",
+        TURBO_NO_UPDATE_NOTIFIER: "1",
       },
     }
   )
   return JSON.parse(raw)
 }
 
-const PRODUCT_PACKAGES = [
-  "@conversations/api",
-  "@conversations/database",
-  "@conversations/realtime",
-  "@conversations/service-runtime",
-  "@conversations/shared",
-  "@conversations/voice-provider",
-  "@conversations/worker",
-  "web",
+const PRODUCT_MANIFEST_PATHS = [
+  "apps/web/package.json",
+  "apps/api/package.json",
+  "apps/worker/package.json",
+  "apps/realtime/package.json",
+  "packages/shared/package.json",
+  "packages/database/package.json",
+  "packages/service-runtime/package.json",
+  "packages/voice-provider/package.json",
 ]
+
+const PRODUCT_PACKAGES = PRODUCT_MANIFEST_PATHS.map(
+  (manifestPath) => readJson(manifestPath).name
+)
 
 const LEGACY_PACKAGES = ["widget", "@workspace/backend", "@workspace/math"]
 
@@ -82,10 +90,10 @@ test("root product build and dev scripts scope Turbo to current product targets 
   )
 })
 
-test("Turbo dry-run graphs for root build and dev exclude widget and backend and never invoke Convex", () => {
+test("Turbo dry-run graphs for root build, dev, and format exclude widget and backend and never invoke Convex", () => {
   const manifest = readJson("package.json")
 
-  for (const task of ["build", "dev"]) {
+  for (const task of ["build", "dev", "format"]) {
     const filters = extractTurboFilters(manifest.scripts[task])
     const graph = runTurboDry(task, filters)
 
@@ -111,19 +119,11 @@ test("Turbo dry-run graphs for root build and dev exclude widget and backend and
   }
 })
 
-test("personal workspace and backend services have no Convex runtime dependencies and keep legacy redirects", () => {
-  const manifestPaths = [
-    "apps/web/package.json",
-    "apps/api/package.json",
-    "apps/worker/package.json",
-    "apps/realtime/package.json",
-    "packages/shared/package.json",
-    "packages/database/package.json",
-    "packages/service-runtime/package.json",
-    "packages/voice-provider/package.json",
-  ]
-
-  for (const manifestPath of manifestPaths) {
+test("personal workspace, shared UI, and backend services have no Convex runtime dependencies and keep legacy redirects", () => {
+  for (const manifestPath of [
+    ...PRODUCT_MANIFEST_PATHS,
+    "packages/ui/package.json",
+  ]) {
     const pkg = readJson(manifestPath)
     const deps = {
       ...(pkg.dependencies ?? {}),
@@ -141,21 +141,19 @@ test("personal workspace and backend services have no Convex runtime dependencie
     )
   }
 
-  assert.ok(
-    existsSync(
-      path.join(root, "apps/web/app/(dashboard)/plugins/vapi/page.tsx")
-    ),
-    "legacy /plugins/vapi redirect shim must be retained"
-  )
-  assert.ok(
-    existsSync(
-      path.join(
-        root,
-        "apps/web/app/(auth)/org-selection/[[...org-selection]]/page.tsx"
-      )
-    ),
-    "legacy /org-selection redirect shim must be retained"
-  )
+  for (const redirectFile of [
+    "apps/web/app/(dashboard)/plugins/vapi/page.tsx",
+    "apps/web/app/(auth)/org-selection/[[...org-selection]]/page.tsx",
+  ]) {
+    const fullPath = path.join(root, redirectFile)
+    assert.ok(existsSync(fullPath), `missing redirect shim ${redirectFile}`)
+    const source = readFileSync(fullPath, "utf8")
+    assert.match(
+      source,
+      /redirect\(\s*["']\/conversations["']\s*\)/,
+      `${redirectFile} must redirect to /conversations`
+    )
+  }
 })
 
 test("retained legacy widget and backend keep offline test entrypoint and workspace audit coverage", () => {
@@ -175,12 +173,39 @@ test("retained legacy widget and backend keep offline test entrypoint and worksp
   assert.ok(existsSync(path.join(root, "apps/widget/package.json")))
   assert.ok(existsSync(path.join(root, "packages/backend/package.json")))
 
-  const auditSource = readFileSync(
-    path.join(root, "scripts/regression/audit.mjs"),
-    "utf8"
+  const report = auditReport(
+    {
+      metadata: {
+        vulnerabilities: {
+          info: 0,
+          low: 1,
+          moderate: 0,
+          high: 0,
+          critical: 0,
+        },
+      },
+      advisories: {
+        1: {
+          url: "https://github.com/advisories/GHSA-1111-2222-3333",
+          module_name: "example-legacy-pkg",
+          severity: "low",
+          findings: [
+            {
+              version: "1.0.0",
+              paths: [
+                "apps/widget > @workspace/backend@link:../../packages/backend > example-legacy-pkg@1.0.0",
+                "packages/backend > example-legacy-pkg@1.0.0",
+              ],
+            },
+          ],
+        },
+      },
+    },
+    1
   )
-  assert.ok(
-    auditSource.includes('"@workspace/backend"'),
-    "workspace audit must continue covering @workspace/backend"
-  )
+  assert.equal(report.status, "passed")
+  assert.deepEqual(report.advisories[0].affected[0].chains, [
+    "apps/widget>@workspace/backend>example-legacy-pkg@1.0.0",
+    "packages/backend>example-legacy-pkg@1.0.0",
+  ])
 })
