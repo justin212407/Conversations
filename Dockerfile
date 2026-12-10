@@ -53,18 +53,10 @@ RUN pnpm --filter web build && mkdir -p apps/web/public apps/web/.next/cache
 
 # Production web runtime stage: non-root Next.js server with configurable HOST and PORT.
 FROM base AS web
-ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-ARG NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-ARG NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
-    NEXT_TELEMETRY_DISABLED=1 \
-    NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
-    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY} \
-    NEXT_PUBLIC_CLERK_SIGN_IN_URL=${NEXT_PUBLIC_CLERK_SIGN_IN_URL} \
-    NEXT_PUBLIC_CLERK_SIGN_UP_URL=${NEXT_PUBLIC_CLERK_SIGN_UP_URL}
+    NEXT_TELEMETRY_DISABLED=1
 RUN mkdir -p /app/apps/web /app/packages/shared /app/packages/ui \
     && chown node:node /app /app/apps /app/apps/web /app/packages /app/packages/shared /app/packages/ui
 COPY --from=web-builder --chown=node:node /app/package.json /app/pnpm-workspace.yaml ./
@@ -80,6 +72,14 @@ COPY --from=web-builder --chown=node:node /app/apps/web/next.config.mjs ./apps/w
 COPY --from=web-builder --chown=node:node /app/apps/web/public ./apps/web/public
 COPY --from=web-builder --chown=node:node /app/apps/web/.next ./apps/web/.next
 COPY --from=web-builder --chown=node:node /app/apps/web/node_modules ./apps/web/node_modules
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
+ARG NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY} \
+    NEXT_PUBLIC_CLERK_SIGN_IN_URL=${NEXT_PUBLIC_CLERK_SIGN_IN_URL} \
+    NEXT_PUBLIC_CLERK_SIGN_UP_URL=${NEXT_PUBLIC_CLERK_SIGN_UP_URL}
 USER node
 EXPOSE 3000
 CMD ["sh", "-c", "exec ./apps/web/node_modules/.bin/next start apps/web --hostname \"${HOST:-0.0.0.0}\" --port \"${PORT:-3000}\""]
