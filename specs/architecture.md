@@ -8,9 +8,15 @@ The user chose a fresh PostgreSQL workspace on 2026-10-28. Existing Convex data 
 
 ## Release cutover
 
-The personal workspace uses Clerk and the application REST and WebSocket contracts. It builds and runs with PostgreSQL, Redis and the selected provider configuration, independently of Convex configuration, generated clients and support-session state. Routine workspace development and builds use the current product targets. The retained widget and its Convex backend keep their existing interfaces and remain in the repository dependency audit and offline compatibility checks. A Slice 1 build or verification must leave the existing Convex deployment and data untouched.
+The personal workspace uses Clerk and the application REST and WebSocket contracts.
+It builds and runs with PostgreSQL, Redis, and the selected provider configuration, independently of Convex configuration, generated clients, and support-session state.
+Routine workspace development and builds use the current product targets.
+The retained widget and its Convex backend keep their existing interfaces and remain in the repository dependency audit and offline compatibility checks.
+A Slice 1 build or verification must leave the existing Convex deployment and data untouched.
 
-Apply the committed schema migrations to the dedicated PostgreSQL database before admitting workspace traffic. A new workspace starts with empty conversation history. Once the cutover admits writes, PostgreSQL remains the authority for those writes across service restarts and release rollback.
+Apply the committed schema migrations to the dedicated PostgreSQL database before admitting workspace traffic.
+A new workspace starts with empty conversation history.
+Once the cutover admits writes, PostgreSQL remains the authority for those writes across service restarts and release rollback.
 
 ## Responsibilities
 
