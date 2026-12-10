@@ -12,7 +12,7 @@ specs:
   - specs/behaviors/observability.md
 awaits:
   - "Owner-accessible deployment target with verified zero-charge capacity for the accepted topology; Railway signup/access unavailable and documented Free limits do not fit the direct service mapping."
-  - "Parent acceptance of bounded production packaging/configuration seam before editing Docker, Compose or runtime files."
+  - "Coordinator execution of static packaging tests, lint and synthetic Docker build/startup verification for the prepared web and services targets."
 issues: [26]
 ---
 
@@ -49,14 +49,19 @@ Prepare production packaging and provider-neutral configuration for the existing
 
 ## Risks / unknowns
 
-- Direct six-service/two-volume topology exceeds documented Railway Free limits. Trial capacity/time limits are not an accepted workaround.
-- Production frontend packaging is absent; current frontend Docker stage is development-only.
-- Private address-family compatibility, actual proxy behavior and provider outbound availability require target evidence.
+- Direct six-service/two-volume topology exceeds documented Railway Free limits.
+  Trial capacity/time limits are not an accepted workaround.
+- Production `web` Docker packaging (`web-builder` and `web` stages in `Dockerfile`) and static checks (`scripts/test/deployment-packaging.test.mjs`) are authored, but synthetic Docker build and runtime startup checks have not yet been executed.
+- Private address-family compatibility (`redisConnectionOptions` in `packages/service-runtime/src/config.ts` omits `family` and query forwarding), actual proxy behavior and provider outbound availability require target evidence.
 - Existing local lifecycle verification does not establish cloud persistence, backup restore, authentication domains or deployed diagnostics.
 
 ## Notes
 
-Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`. Only documentation and this plan are changed. No owner environment/credentials, cloud account, AWS configuration, live inference, microphone or Convex operations were accessed. The plan remains planned with explicit external awaits; completed investigation checkboxes do not close deployment work.
+Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`.
+Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs`.
+Backend runtime defaults (including `redisConnectionOptions`) and `docker-compose.yml` were left unchanged.
+No owner environment/credentials, cloud account, AWS configuration, live inference, microphone or Convex operations were accessed.
+The plan remains planned with explicit external awaits and unchecked verification gates until synthetic container checks and authorized deployment evidence are recorded.
 
 ## Follow-ups
 
