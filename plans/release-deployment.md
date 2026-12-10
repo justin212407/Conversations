@@ -19,7 +19,11 @@ issues: [26]
 
 ## Scope
 
-Prepare production packaging and provider-neutral configuration for the existing separate web/API/worker/realtime services, then verify an authorized deployment. Railway remains the initial target. The current deliverable is the source-pinned [readiness investigation](../docs/deployment-readiness.md); no runtime behavior or architecture change is accepted through this document. Parent owns release integration and acceptance. Cutover/data-retirement and production-observability work remain with their assigned owners.
+Prepare production packaging and provider-neutral configuration for the existing separate web/API/worker/realtime services, then verify an authorized deployment.
+Railway remains the initial target.
+The current deliverables are the source-pinned [readiness investigation](../docs/deployment-readiness.md), the production `web` Dockerfile stages (`web-builder` and `web`), and the static and synthetic local packaging verification; no runtime behavior or architecture change is accepted through this plan.
+Parent owns release integration and acceptance.
+Cutover/data-retirement and production-observability work remain with their assigned owners.
 
 ## Implements
 
@@ -29,11 +33,17 @@ Prepare production packaging and provider-neutral configuration for the existing
 
 ## Approach
 
-1. Review the readiness document's exact configuration matrix, cost/capacity blockers and proposed packaging seam. Record acceptance before implementation; any newly required behavioral policy must first enter the owning spec through parent review.
-2. After seam acceptance, add a production Next build/start image and explicit backend target/release configuration using synthetic public variables. Preserve local Compose behavior and secret exclusion. Assess dual-stack private-network compatibility without assuming a URL query changes Redis options.
-3. Run coordinated local image/configuration checks. Establish migrator ordering, port bindings, readiness, drain budgets and persistent-volume expectations without provisioning resources.
-4. Resolve target access and zero-charge feasibility before any deployment action. Separately approve required domain/Clerk and secret-store configuration; retain existing authorized Gemini free-tier boundary.
-5. Deploy the reviewed artifacts only after gates clear. Record real TLS/WSS/private connectivity, release/migration/health/drain and persistence evidence, coordinated with cutover and production-observability owners.
+1. Review the readiness document's exact configuration matrix, cost/capacity blockers and proposed packaging seam.
+   Record acceptance before implementation; any newly required behavioral policy must first enter the owning spec through parent review.
+2. After seam acceptance, add a production Next build/start image and explicit backend target/release configuration using synthetic public variables.
+   Preserve local Compose behavior and secret exclusion.
+   Assess dual-stack private-network compatibility without assuming a URL query changes Redis options.
+3. Run coordinated local image/configuration checks.
+   Establish migrator ordering, port bindings, readiness, drain budgets and persistent-volume expectations without provisioning resources.
+4. Resolve target access and zero-charge feasibility before any deployment action.
+   Separately approve required domain/Clerk and secret-store configuration; retain existing authorized Gemini free-tier boundary.
+5. Deploy the reviewed artifacts only after gates clear.
+   Record real TLS/WSS/private connectivity, release/migration/health/drain and persistence evidence, coordinated with cutover and production-observability owners.
 
 ## Validation
 
@@ -57,7 +67,7 @@ Prepare production packaging and provider-neutral configuration for the existing
 ## Notes
 
 Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`.
-Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs` (5/5 pass, `services:gate-lint` 0 warnings).
+Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs` (pass with `services:gate-lint` 0 warnings).
 Synthetic local `colima` Docker builds for `--target services` and `--target web` passed as non-root `uid=1000(node)` with zero embedded secrets, and `/sign-in` returned `HTTP/1.1 200 OK` on custom `PORT=3100` without leaking synthetic runtime secrets.
 Backend runtime defaults (including `redisConnectionOptions`) and `docker-compose.yml` were left unchanged.
 No owner environment/credentials, cloud account, AWS configuration, live inference, microphone or Convex operations were accessed.
@@ -65,4 +75,5 @@ The plan remains planned with explicit external awaits and unchecked deployment/
 
 ## Follow-ups
 
-Tracked as: #26 deployment gates and the parent-owned cutover/production-observability work. No completed predecessor plan is modified.
+Tracked as: #26 deployment gates and the parent-owned cutover/production-observability work.
+No completed predecessor plan is modified.
