@@ -24,7 +24,8 @@ This plan does not add instrumentation, change runtime behavior or claim deploye
 2. Coordinate deployment under #26; its execution supplies the environment needed for #24 verification.
 3. Verify public HTTPS and both WSS routes, exact origins, authorization, private transport and external log/secret boundaries on that environment.
 4. Verify authenticated metrics, collector access/retention, text/voice correlation, controlled outage, bounded shutdown and durable restart/recovery.
-5. Record redacted source-pinned receipts and reconcile #24 before the final #26/#15 release closure. Historical local checks remain separately identified.
+5. Record redacted source-pinned receipts and reconcile #24 before the final #26/#15 release closure.
+   Historical local checks remain separately identified.
 
 ## Validation
 
@@ -37,7 +38,11 @@ This plan does not add instrumentation, change runtime behavior or claim deploye
 
 ## Notes
 
-Base39757767249e574fd7ba4ca3e25afaec3f209126. CLI performed source reads only, with no builds, tests, Docker, provider calls, credentials, cloud operations or file edits. Parent transcribed the report and authored this plan afterward. No PR field or done status is claimed. Existing Convex data and runtime settings remain untouched; strict zero expenditure remains required.
+Base `39757767249e574fd7ba4ca3e25afaec3f209126`.
+CLI performed source reads only, with no builds, tests, Docker, provider calls, credentials, cloud operations or file edits.
+Parent transcribed the report and authored this plan afterward.
+No PR field or done status is claimed.
+Existing Convex data and runtime settings remain untouched; strict zero expenditure remains required.
 
 ## Follow-ups
 
