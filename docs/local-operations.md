@@ -1,6 +1,10 @@
 # Local operations
 
-This runbook describes the committed Slice 1 local runtime. It has been audited against source, not executed as a fresh owner setup. Follow [development](development.md), [service regression](service-regression.md), [workspace](workspace.md) and [observability](observability.md) for their specific contracts. [The local operations plan](../plans/release-local-ops.md) records pending acceptance checks. Railway/production deployment remains #26.
+This runbook describes the committed Slice 1 local runtime.
+Its backend Compose startup, migrations, independent service restarts, `pg_dump` / isolated `pg_restore`, and compatible-revision rollback paths were rehearsed on 2026-12-10 using synthetic RS256 backend auth and `TEXT_PROVIDER=deterministic`; live owner-configured `--profile frontend` sign-in remains separately pending owner credentials.
+Follow [development](development.md), [service regression](service-regression.md), [workspace](workspace.md), and [observability](observability.md) for their specific contracts.
+[The local operations plan](../plans/release-local-ops.md) records verified and pending acceptance checks.
+Cloud production deployment remains `#26`.
 
 ## Choose the intended entry point
 
@@ -129,6 +133,19 @@ docker compose --env-file "$LOCAL_ENV" -p "$LOCAL_PROJECT" -f docker-compose.yml
 
 This stops/removes this project's containers/network and retains named volumes. `down --volumes` destroys its PostgreSQL/Redis data; use it only after explicit owner choice and verified backup where needed. Do not perform global prune. Retain owner state and record the owned resources after a rehearsal. Clean up only fixtures explicitly designated disposable; preserve other resources and avoid global prune.
 
+## Recorded local rehearsal
+
+Executed on 2026-12-10 against merged `main` (`1e1bb08c86fc1659a3a71493d0b2ba43ac476152`) on local `colima` (`29.5.2`) using disposable unique projects, free loopback ports, private `0600` env/override files outside Git, `TEXT_PROVIDER=deterministic`, empty `GOOGLE_GENERATIVE_AI_API_KEY`, and a synthetic RS256 `CLERK_JWT_KEY` (no owner secrets, no live Clerk login, no live Gemini calls, no Convex operations):
+
+- **Fresh unique-project Compose setup and idempotent migration** (`conversations-local-ops-rehearsal-a`, ports `55451`/`56451`/`4351-4353`): `docker compose ... up --build -d` ran `migrate` to exit `0` with all 5 migrations (`0000`-`0004`) applied, `GET /health/ready` returned `200` on API, worker, and realtime, and a repeat `docker compose ... run --rm migrate` exited `0` idempotently.
+- **Empty history, first write, and independent service restarts**: `GET /v1/conversations` confirmed `0` initial conversations; creating a conversation and posting Turn 1 completed 2 durable messages (`user` + deterministic `assistant`); restarting `worker`, `api`, and `realtime` independently returned `/health/ready` `200`, preserved exact Turn 1 message IDs, and completed post-restart Turn 2 (4 messages, 2 completed operations).
+- **Backup and isolated fresh-project restore** (`conversations-local-ops-rehearsal-b`, ports `55461`/`56461`/`4361-4363`): after stopping Project A writers cleanly, `pg_dump -U conversations -d conversations -Fc` produced a `36K` `0600` dump; restoring into empty Project B via `pg_restore --no-owner --no-privileges --exit-on-error` followed by explicit `migrate` and service startup returned `/health/ready` `200`, matched all 1 conversation, 4 message IDs, 2 operation IDs, and 5 migration rows identically to Project A, and completed post-restore Turn 3 (6 completed messages total).
+- **Compatible-revision rollback**: building the previous compatible revision (`39757767249e574fd7ba4ca3e25afaec3f209126`) into a separate temporary tag and starting its `migrate`, `api`, `worker`, and `realtime` against Project B's live 6-message PostgreSQL returned `/health/ready` `200` and read back all 6 completed messages intact without modifying or reversing PostgreSQL data.
+- **Scoped cleanup**: removed only the two disposable rehearsal projects, their volumes/networks, temporary rehearsal images, and private rehearsal directory; all pre-existing owner/acceptance containers, volumes, and Convex data remained untouched.
+
 ## Evidence still required
 
-The source audit establishes command/configuration intent only. A release owner must record a new clean project setup, successful migration and all process health, real configured frontend sign-in, durable continuation after restart, and backup/isolated restore/rollback rehearsal before claiming local operational acceptance. Existing synthetic Linux gates remain separate regression evidence. Deployed TLS/WSS, platform secret storage, collector networking and Railway recovery are production #26 checks, not passes supplied by this document.
+The rehearsal above verifies fresh Compose backend setup, idempotent migrations, independent service restarts, `pg_dump` / isolated `pg_restore`, and compatible-revision rollback using synthetic RS256 backend authentication and `TEXT_PROVIDER=deterministic`.
+A release owner still needs to record real owner-configured Clerk `--profile frontend` browser sign-in plus restart recovery and host-frontend verification when owner credentials are used.
+Existing synthetic Linux gates remain separate regression evidence.
+Deployed TLS/WSS, platform secret storage, collector networking, and cloud recovery remain production `#26` checks, not passes supplied by this document.
