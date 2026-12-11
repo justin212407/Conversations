@@ -98,6 +98,163 @@ The original 52-case regression ran before the fix: 38 cases failed because an e
 
 Verified locally on macOS with Node 22.23.1 and pnpm 10.4.1: all 62 transport regressions and all 104 service-runtime tests pass, including the amended compatibility case that retains database/Redis normalization while rejecting malformed transport values. Shared/runtime builds, runtime type/lint checks and dependent API/realtime builds/typechecks pass using isolated worktree dependencies and outputs. The frozen offline installation first reported a missing registry tarball; a normal frozen installation completed without a lockfile/resolution change. No hosted, Linux-container, real-provider or deployed pass is claimed by this bounded check.
 
+## Production security and observability acceptance
+
+This runbook defines the operator checklists and receipt templates required to close the remaining production security and deployed observability criteria for `#24` alongside `#26` deployment.
+Local diagnostics tests and source audits establish code readiness only, not deployed acceptance.
+Deployment execution under `#26` supplies the deployed candidate required for `#24` verification, so `#26` rollout must not wait on `#24` closure.
+Instead, `#24` closure consumes the reviewed receipts recorded against that `#26` candidate before final `#26` and `#15` release sign-off.
+Leave every checkbox below unchecked until the corresponding check passes on the actual deployed candidate, and never record raw secret values, tokens, cookies, tickets, or user content in receipts.
+See [production-observability-readiness.md](./production-observability-readiness.md) for the source-pinned gap audit and [observability.md](../specs/behaviors/observability.md) for normative behavior contracts.
+
+### Candidate metadata and prerequisite inputs
+
+Record these inputs before starting deployed validation so every receipt is tied to one immutable release candidate.
+
+| Field                                       | Recorded value                                                                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Pinned commit SHA                           | `<git-commit-sha>`                                                                                   |
+| Frontend production artifact / image digest | `<digest-or-build-id (Next.js production build, not dev mode)>`                                      |
+| API / worker / realtime image digests       | `<api-digest> / <worker-digest> / <realtime-digest>`                                                 |
+| Hosting platform, region, and topology      | `<platform, region, ingress/proxy layer, private network>`                                           |
+| `$0` capacity authorization                 | `<confirmed zero-charge plan; no paid fallback or new billable resources>`                           |
+| Public domains                              | `Web: https://<web-host>; API/Voice: https://<api-host>; Realtime: wss://<realtime-host>/v1/connect` |
+| Optional external diagnostics destination   | `Disabled (default) or <existing authorized $0 destination>`                                         |
+| Authorized acceptance operator and UTC date | `<operator> / <YYYY-MM-DDTHH:MM:SSZ>`                                                                |
+
+- [ ] Candidate uses production build artifacts for web, API, worker, and realtime rather than local Compose development targets.
+- [ ] Strict `$0` capacity is confirmed before rollout, and optional external error diagnostics remain disabled unless an existing authorized `$0` destination is documented.
+- [ ] Pre-rollout database migration command, durable volume ownership, rollback compatibility, and backup/restore procedure are documented for this candidate.
+
+### Endpoint and reachability matrix
+
+Document every public and private surface for the candidate before rollout.
+Both `REALTIME_ALLOW_PRIVATE_HTTP` and `OBSERVABILITY_ALLOW_PRIVATE_HTTP` default to `false`.
+Setting either flag to `true` declares operator trust in an isolated private network; it does not create network isolation, relax URL syntax checks, or allow public `ws://` or non-HTTPS frontend origins.
+Database (`DATABASE_URL`) and Redis (`REDIS_URL`) URLs do not universally enforce TLS in service configuration, so record actual TLS or private-network isolation for both, especially because Redis stores ephemeral realtime and voice grants containing bearer authorization.
+
+| Surface                      | Path / port                                                                 | Exposure boundary              | Transport encryption               | Allowed callers / auth boundary                   | Private HTTP flag exception                                          |
+| ---------------------------- | --------------------------------------------------------------------------- | ------------------------------ | ---------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| Web frontend                 | `https://<web-host>`                                                        | Public HTTPS                   | Public TLS at ingress              | Browsers; Clerk session                           | None (`NEXT_PUBLIC_API_URL` requires HTTPS)                          |
+| API REST                     | `https://<api-host>/v1/*`, `/openapi.json`                                  | Public HTTPS                   | Public TLS at ingress              | Allowed browser origins; Clerk Bearer JWT         | None                                                                 |
+| API Voice WebSocket          | `wss://<api-host>/v1/voice/audio`                                           | Public WSS                     | Public TLS at ingress              | Allowed browser `Origin`; one-use ticket          | None (`VOICE_PUBLIC_URL` requires `wss:`)                            |
+| Realtime WebSocket           | `wss://<realtime-host>/v1/connect`                                          | Public WSS                     | Public TLS at ingress              | Allowed browser `Origin`; one-use ticket          | None (`REALTIME_PUBLIC_URL` requires `wss:`)                         |
+| API internal realtime routes | `POST /internal/realtime/redeem`, `/check`, `/release` (`REALTIME_API_URL`) | Private network only           | `<HTTPS or private mesh/VPC>`      | Realtime service only; `REALTIME_INTERNAL_SECRET` | `REALTIME_ALLOW_PRIVATE_HTTP=<false or true; justify boundary>`      |
+| Service health routes        | `GET /health/live`, `/health/ready` (API, worker, realtime)                 | Private / platform probes only | `<HTTPS or private network>`       | Platform health checker only                      | N/A                                                                  |
+| PostgreSQL                   | `DATABASE_URL`                                                              | Private network only           | `<TLS mode + private network>`     | API, worker, migration job (not realtime)         | N/A                                                                  |
+| Redis                        | `REDIS_URL`                                                                 | Private network only           | `<rediss: TLS or private network>` | API, worker, realtime; auth required              | N/A                                                                  |
+| Service metrics              | `GET /metrics` (API, worker, realtime)                                      | Private network only           | `<HTTPS or private network>`       | Scraper only; `METRICS_BEARER_TOKEN`              | N/A                                                                  |
+| Trace collector and UIs      | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, Jaeger/Prometheus UI                  | Private / operator-only        | `<HTTPS or private network>`       | Services (ingest); operators (UI auth)            | `OBSERVABILITY_ALLOW_PRIVATE_HTTP=<false or true; justify boundary>` |
+
+- [ ] Public exposure is limited to Web HTTPS, API HTTPS + `/v1/voice/audio` WSS, and Realtime `/v1/connect` WSS.
+- [ ] API internal routes (`/internal/realtime/*`), service health routes (`/health/live` and `/health/ready` for API, worker, and realtime), PostgreSQL, Redis, `/metrics`, and collector endpoints are unreachable from the public internet (with health probes restricted to platform/private callers).
+- [ ] Any `REALTIME_ALLOW_PRIVATE_HTTP=true` or `OBSERVABILITY_ALLOW_PRIVATE_HTTP=true` setting is explicitly recorded above with the concrete private-network boundary that justifies it.
+
+### Public TLS, proxy, CORS, authorization, and WebSocket tickets
+
+Fastify listeners terminate plain HTTP behind platform ingress and do not enable `trustProxy` by default.
+Document ingress TLS termination, WebSocket upgrade handling, and proxy idle timeouts before executing these checks.
+CORS response headers govern browser behavior only and must never be treated as proof of server authorization.
+
+- [ ] Public TLS certificates and hostnames validate cleanly for Web, API, and Realtime, and plaintext HTTP requests either redirect to HTTPS or are rejected at ingress.
+- [ ] Ingress permits WebSocket upgrades on `/v1/connect` and `/v1/voice/audio`, and proxy idle timeouts exceed configured heartbeats (`REALTIME_HEARTBEAT_MS`, `VOICE_HEARTBEAT_MS`) so idle connections survive heartbeat intervals.
+- [ ] Spoofed `Forwarded`, `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto` headers have no effect on authentication, origin enforcement, authorization, or response links.
+- [ ] Preflight (`OPTIONS`) and REST requests from the exact allowed frontend `Origin` return matching `Access-Control-Allow-Origin`, explicit `Authorization`/`Content-Type` allowlists, `Location` exposure, and no `Access-Control-Allow-Credentials: true`.
+- [ ] Preflight and REST requests from a foreign `Origin` receive no `Access-Control-Allow-Origin` allowance, and malformed `OPTIONS` requests missing `Origin` or `Access-Control-Request-Method` return safe JSON `400 INVALID_INPUT`.
+- [ ] Unauthenticated REST requests fail with `401 UNAUTHORIZED` and `WWW-Authenticate: Bearer`, and authenticated cross-owner requests (Account B targeting Account A's conversation, messages, or voice session) are denied without leaking state or content.
+- [ ] On both `/v1/connect` and `/v1/voice/audio`, a valid one-use ticket upgrades with the exact allowed `Origin`, while expired tickets, replayed (already-redeemed) tickets, and missing or wrong `Origin` headers are rejected.
+
+### Secret handling and ingress redaction audit
+
+Separate public build-time configuration from server-only runtime secrets and verify redaction outside the application process.
+Application Pino logs already exclude URLs, queries, headers, and payloads, but safe application logs alone do not prove that ingress, CDN, proxy, or platform access logs redact secrets.
+Both `/v1/connect?ticket=...` and `/v1/voice/audio?ticket=...` carry one-use tickets in query strings, and REST requests carry Clerk bearer headers.
+
+| Secret / variable reference                                                                                                                                     | Injection stage                       | Consuming services                  | Platform store / scope       | Rotation procedure documented |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ---------------------------- | ----------------------------- |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL`, optional `NEXT_PUBLIC_SENTRY_DSN` | Build-time public config (non-secret) | Web                                 | Build env                    | Rebuild frontend to change    |
+| `CLERK_SECRET_KEY`, `CLERK_AUTHORIZED_PARTIES`, optional `CLERK_JWT_KEY` and `CLERK_JWT_ISSUER_DOMAIN`                                                          | Runtime-only secret / config          | Web, API (origins also in Realtime) | `<store reference>`          | `<procedure / cadence>`       |
+| `DATABASE_URL`                                                                                                                                                  | Runtime-only secret                   | API, worker, migration job          | `<store reference>`          | `<procedure / cadence>`       |
+| `REDIS_URL`                                                                                                                                                     | Runtime-only secret                   | API, worker, realtime               | `<store reference>`          | `<procedure / cadence>`       |
+| Text provider key, `GOOGLE_GENERATIVE_AI_API_KEY`                                                                                                               | Runtime-only secret                   | Worker (text), API (voice)          | `<store reference>`          | `<procedure / cadence>`       |
+| `REALTIME_INTERNAL_SECRET`                                                                                                                                      | Runtime-only secret                   | API, realtime                       | `<store reference>`          | `<procedure / cadence>`       |
+| `METRICS_BEARER_TOKEN`                                                                                                                                          | Runtime-only secret                   | API, worker, realtime, scraper      | `<store reference>`          | `<procedure / cadence>`       |
+| Optional `SENTRY_DSN`                                                                                                                                           | Runtime-only config                   | Web server/edge only                | `<store reference or unset>` | `<procedure or disabled>`     |
+
+- [ ] Build-time public variables contain zero server, provider, database, Redis, internal realtime, or metrics secrets.
+- [ ] Platform secret store inventory is reviewed with references and least-privilege scopes only (zero secret values copied into docs, issues, or command history).
+- [ ] Rotation procedures are documented for `METRICS_BEARER_TOKEN`, `REALTIME_INTERNAL_SECRET`, Clerk, provider, database, and Redis credentials.
+- [ ] Built client bundles, static assets, and container images are inspected to confirm `.env`, `.local-observability/`, private scrape configs, and runtime secrets are absent (acknowledging `.dockerignore` alone does not prove hosted build-pipeline behavior).
+- [ ] Deployed ingress, proxy, and platform access logs are inspected after live test traffic to prove they strip or omit WebSocket `?ticket=...` query strings, `Authorization` headers, cookies, and request/response payloads.
+- [ ] Redis network access controls and any persisted snapshots/backups protect stored grant records that hold bearer authorization.
+
+### Metrics, collector access, retention, and outage degradation
+
+Verify metrics protection independently across API, worker, and realtime, and confirm telemetry remains non-blocking under collector failure.
+
+- [ ] With `METRICS_BEARER_TOKEN` unset, `GET /metrics` returns `404 NOT_FOUND` on API, worker, and realtime, and `/metrics` is absent from API `/openapi.json`.
+- [ ] With `METRICS_BEARER_TOKEN` configured, missing, malformed, or incorrect bearer tokens return `401 UNAUTHORIZED` with no metric body on API, worker, and realtime.
+- [ ] With the valid `Authorization: Bearer <token>`, `GET /metrics` returns `200 OK` with `Cache-Control: no-store` and bounded Prometheus text on API, worker, and realtime, and scrapes do not emit self-referential request metrics or logs.
+- [ ] `METRICS_BEARER_TOKEN` is distinct from Clerk credentials, provider keys, and `REALTIME_INTERNAL_SECRET`, is never sent to browsers, and fails with `401` if presented to product or `/internal/realtime/*` routes.
+- [ ] OTLP ingest endpoints and any trace/metrics collector UIs are restricted to private networking or authenticated operator access (no unauthenticated public plain-HTTP listeners) and receive no application, Clerk, database, Redis, or provider secrets.
+- [ ] Effective production trace retention, metrics retention/storage bounds, and application/platform log rotation and retention limits are recorded (distinct from local Compose 2,000-trace and 6 h / 128 MB defaults).
+- [ ] Controlled collector outage check: with the configured collector unreachable or failing DNS resolution, a live request still completes durable admission, generation, and delivery without duplicate provider execution, `/health/ready` stays `200`, and service shutdown still finishes within `SHUTDOWN_TIMEOUT_MS` without OOM or forced kill.
+
+### Controlled restart, drain, and recovery
+
+Validate graceful termination and durable recovery on the deployed candidate without manually requeuing completed operations.
+
+- [ ] Database migrations run explicitly before application rollout using the advisory-locked migration entrypoint, and readiness verifies expected schema hashes before serving traffic.
+- [ ] Platform termination grace period strictly exceeds the configured `SHUTDOWN_TIMEOUT_MS` (default `10000` ms, maximum `30000` ms) on API, worker, and realtime.
+- [ ] Controlled API, worker, and realtime restarts show `/health/ready` transitioning to `503 not_ready` during shutdown intake stop (`preClose`), `runtime.shutdown.started` logged, and clean bounded exit before `runtime.shutdown.deadline`.
+- [ ] Controlled worker restart during or around text generation recovers durable state cleanly with no duplicate provider execution and no manual requeue of completed work.
+- [ ] Controlled realtime restart closes client sockets cleanly; the client obtains a fresh one-use ticket, reconnects, and reconciles durable history/snapshot state without lost messages.
+- [ ] Controlled API restart during an active Gemini voice session interrupts and settles the durable session cleanly without automatically reopening the microphone or replaying provider generation.
+
+### Deployed end-to-end text and voice correlation receipt
+
+Complete one redacted receipt against the deployed candidate covering both a text turn and a Gemini voice turn.
+Record only safe server-generated IDs, timestamps, and closed categories; never paste prompts, transcripts, titles, tickets, tokens, or raw exceptions.
+
+```markdown
+## Deployed correlation receipt (<YYYY-MM-DDTHH:MM:SSZ>)
+
+- Commit SHA / digests: `<sha> / <web> / <api> / <worker> / <realtime>`
+- Operator / environment: `<operator> / <environment>`
+- Active `TRACE_SAMPLE_RATIO`: `<ratio>`
+
+### Text turn
+
+- `conversationId`: `<uuid>`
+- Admission `requestId`: `<uuid>` (`command.admit.finished`)
+- `operationId`: `<uuid>`
+- User `messageId` / Assistant `messageId`: `<uuid>` / `<uuid>`
+- Durable outbox `eventId`s: `<uuid-list>`
+- Trace ID and verified causal stages: `<traceId>` (`command.admit` -> `job.publish` -> `job.execute` -> `provider.generate` -> `operation.finalize` -> `event.publish` -> `event.deliver`)
+
+### Gemini voice turn
+
+- `conversationId`: `<uuid>`
+- Voice admission `requestId`: `<uuid>` (`voice.admit.finished`)
+- Audio-ticket `requestId`: `<uuid>`
+- `operationId` (voice session ID): `<uuid>`
+- User `messageId` / Assistant `messageId`: `<uuid>` / `<uuid>`
+- Durable outbox `eventId`s: `<uuid-list>`
+- Trace ID(s) and verified parent/identity edges: `<traceId(s)>` (`voice.admit`; audio-ticket redemption -> `voice.activity` -> `provider.generate` / `voice.transcribe` -> `voice.finalize` -> `voice.playback` -> `voice.end`; outbox `event.publish` -> realtime `event.deliver`)
+- Playback and interruption semantics verified: exact playback acknowledgement (`voice.playback`) completed the assistant message; interruption after completed user transcription preserved the completed user message and settled the assistant message as interrupted.
+
+### Verification summary
+
+- Collector ingestion and bounded metrics: `<verified traces/counters; conversations_active_connections returned to 0>`
+- Privacy audit (app logs, traces, metrics, and ingress/platform logs): `<no canary prompts, transcripts, titles, tickets, Authorization headers, cookies, or provider secrets found>`
+- Honest limits noted: absent spans can reflect configured sampling (`TRACE_SAMPLE_RATIO`), bounded exporter queue loss, or collector outage rather than lost durable state; `event.deliver` confirms server WebSocket send completion only, not browser rendering, audio playback, or human hearing.
+```
+
+- [ ] One deployed text turn and one deployed Gemini voice turn are traced end to end using the receipt template above with verified parent edges and matching `requestId`, `operationId`, `messageId`, and `eventId` values.
+- [ ] Voice receipt confirms exact playback acknowledgement (`voice.playback`) for assistant completion and preservation of a completed user message with an interrupted assistant message upon interruption.
+- [ ] Collector ingestion, bounded metrics increments, active connection gauge return to `0`, and privacy checks across application logs, exported spans, metrics text, and ingress/platform logs all pass.
+- [ ] Receipt records effective `TRACE_SAMPLE_RATIO`, sampling/missing-span limits, and the explicit disclaimer that server send completion proves neither browser rendering nor human hearing.
+
 ## Optional frontend error summaries
 
 Frontend diagnostics are disabled without configured DSNs: `NEXT_PUBLIC_SENTRY_DSN` enables the browser, while server-only `SENTRY_DSN` enables Next.js Node/edge diagnostics. Missing or invalid values skip SDK initialization. Accepted DSNs use HTTPS, an alphanumeric public key, a host and a numeric project ID (an optional plain path prefix is supported); credentials other than the public key, whitespace/control characters, backslashes, query and fragment are rejected. The browser DSN is public configuration, not an application/provider secret. Changing public configuration requires rebuilding the frontend. Never paste real configuration or captures into issues, examples or test commands.
