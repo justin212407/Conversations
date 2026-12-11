@@ -108,6 +108,7 @@ const FORBIDDEN_SECRET_NAMES = [
   "REDIS_URL",
   "REALTIME_INTERNAL_SECRET",
   "METRICS_BEARER_TOKEN",
+  "SENTRY_DSN",
 ]
 
 const EXPECTED_PUBLIC_WEB_ARGS = [
@@ -115,6 +116,7 @@ const EXPECTED_PUBLIC_WEB_ARGS = [
   "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
   "NEXT_PUBLIC_CLERK_SIGN_IN_URL",
   "NEXT_PUBLIC_CLERK_SIGN_UP_URL",
+  "NEXT_PUBLIC_SENTRY_DSN",
 ]
 
 test("Dockerfile defines explicit services, frontend dev, and production web stages", () => {
