@@ -1,11 +1,12 @@
 ---
-status: in-progress
+status: done
 depends: [security-schema-legacy]
 specs:
   - specs/architecture.md
   - specs/behaviors/service-regression.md
   - specs/behaviors/dependency-security.md
 issues: [60]
+pr: 61
 ---
 
 # Plan: Release dependency audit refresh
@@ -28,7 +29,7 @@ Resolve the newly disclosed retained Convex/helper findings that failed the full
 - [x] Clean frozen install and fresh whole-workspace audit pass with zero high/critical findings.
 - [x] Offline legacy contracts, backend compiler and retained widget type/build gates verified without remote work or old-data mutation.
 - [x] Relevant portable product/service/frontend gates pass, with exact limitations documented.
-- [ ] Root independently reviews the final source and completes integration/media/CI evidence before merge and plan closeout.
+- [x] Root independently reviews the final source and completes integration/media/CI evidence before merge and plan closeout.
 
 ## Risks / unknowns
 
@@ -36,4 +37,10 @@ Public advisories can change after a successful scan. Declared compatible peers 
 
 ## Implementation checkpoint
 
-The [scoped verification record](../docs/release-dependency-refresh.md) records the exact supported pins, lockfile hash, shipped security checks, three new offline helper behavior tests and actual local commands. The complete audit now passes with zero high/critical findings and visible lower severities. Retained backend/widget checks pass. The complete macOS harness still fails five Linux-only process tests, and shared UI retains its documented 23 diagnostics. Root owns independent review and Linux/integration/media/CI reconciliation before merge; this plan remains in progress.
+The [scoped verification record](../docs/release-dependency-refresh.md) records the exact supported pins, lockfile hash, shipped security checks, three new offline helper behavior tests and actual local commands. The complete audit passes with zero high/critical findings and visible lower severities. Retained backend/widget checks pass. The macOS harness's five Linux-only failures are reconciled by hosted run 49017176640 at functional head `dc2a3552de48b67cdce39f1754e92f9e73e561d0`: all 60 harness cases, service/container/shutdown regression and 12 real-service browser integration cases pass, alongside required dependencies/frontend jobs. Shared UI's documented 23 inherited diagnostics remain visible.
+
+Independent specification and standards reviews pass the functional change; actual separate Command Code `stealth/glyph-cluster:free` approves exact `dc2a355`, with matching requested/actual model, successful `end_turn` and no tool calls. PR #61 embeds the actual local audit receipt screenshot and labelled unchanged-primary-flow recording. Rendered remote assets were verified before temporary media deletion. This documentation-only closeout preserves every functional file; renewed exact-head reviews and required CI remain the normal merge gate.
+
+## Follow-ups
+
+Tracked as #26/#24/#15: hosting, deployed lifecycle/security/operational evidence and final slice acceptance. Lower-severity audit findings and pre-existing shared UI diagnostics remain visible; this bounded remediation changes no threshold or retained application contract.

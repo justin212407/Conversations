@@ -50,4 +50,12 @@ Commands run in the isolated worktree with an environment allowlist and no appli
 
 The full harness command remains a failing local result: `scripts/regression/process.mjs` intentionally requires Linux `/proc` and rejects macOS before spawning an owned preparation process. Five `regression-process.test.mjs` cases therefore fail with that platform precondition (concurrent start, preflight cancellation, deadline, cancellation and unavailable group verification). No platform guard or test is weakened. Root must reconcile the required Linux harness and coordinated actual-service/container/browser/CI evidence on the final source before merge; this agent launches no Docker stack or fixed listener and claims no such integration result. Existing test-owned ephemeral loopback listeners are cleaned by their tests.
 
-Private reports remain outside Git and build context (directory 0700, files 0600). Hosted CI, independent review, owner-authentication/media evidence and issue closeout belong to root's final acceptance. The plan remains in progress until that review and gate reconciliation complete.
+Private reports remain outside Git and build context (directory 0700, files 0600).
+
+## Hosted reconciliation and review
+
+[Hosted run 49017176640](https://github.com/justin212407/Conversations/actions/runs/49017176640), on functional head `dc2a3552de48b67cdce39f1754e92f9e73e561d0`, passes all three required jobs: foundation, dependencies and frontend. Its Linux foundation executes all 60 harness tests successfully, reconciling the five macOS platform-precondition failures without weakening guards. It also passes the new legacy checks, full service tests, 12 real-service browser integration cases, foundation smoke, actual service/container regression and shutdown regression. The separate audit job passes the unchanged high/critical gate, and frontend lint/type/build/unit/browser checks pass.
+
+Independent specification and standards reviews found no actionable issues in the functional change. A separate local Command Code process genuinely approved exact `dc2a355` using `stealth/glyph-cluster:free`; its start/end model agrees, with successful `end_turn` and no tools. PR #61 embeds the actual local audit report screenshot and the clearly labelled existing full-flow recording for unchanged primary workspace source. Remote rendering and downloaded screenshot bytes were verified before deleting the temporary local screenshot.
+
+This closeout changes documentation/plan metadata only. Required checks and exact-head review still gate the final merge. No hosted result establishes a new owner/provider/cloud deployment or resolves the remaining #26/#24 production acceptance.
