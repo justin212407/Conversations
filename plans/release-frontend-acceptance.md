@@ -36,11 +36,11 @@ schema, dependency or provider policy changes are planned.
 
 ## Validation
 
-- [ ] Fresh complete frontend profile starts with successful migrations and healthy backend services.
-- [ ] Real Clerk browser sign-in reaches an initially empty isolated workspace.
-- [ ] Create, deterministic text completion, reload, reopen and continuation work through the real UI.
-- [ ] Independent worker, API, realtime and web restarts preserve exact durable message/operation identities and permit further turns.
-- [ ] Product-only media, secret-safe receipt, private retained state and scoped shutdown are recorded.
+- [x] Fresh complete frontend profile starts with successful migrations and healthy backend services.
+- [x] Real Clerk browser sign-in reaches an initially empty isolated workspace.
+- [x] Create, deterministic text completion, reload, reopen and continuation work through the real UI.
+- [x] Independent worker, API, realtime and web restarts preserve exact durable message/operation identities and permit further turns.
+- [x] Product-only media, secret-safe receipt, private retained state and scoped shutdown are recorded.
 - [ ] Required independent reviews, media-bearing PR and hosted checks pass before merge.
 
 ## Notes

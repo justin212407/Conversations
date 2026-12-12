@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 depends: [workspace, workspace-browser-regression]
 specs:
   - specs/architecture.md
@@ -8,6 +8,8 @@ specs:
   - specs/screens/workspace.md
   - specs/behaviors/service-regression.md
 issues: [40, 24, 25, 26]
+awaits:
+  - Owner-accessible deployment target with verified zero expenditure and actual deployed voice/text/security/operational evidence under #26 and #24.
 ---
 
 # Plan: Durable conversation
@@ -30,7 +32,7 @@ Build on #18's Drizzle migrations, verified Clerk account projection, ownership-
 - [x] Text generation persists results and handles duplicate delivery/failure.
 - [x] Realtime authenticates, orders updates, and recovers after disconnects.
 - [x] The workspace supports create/type/stream/reopen/continue.
-- [ ] Real voice calls persist history and resume with prior context.
+- [x] Real voice calls persist history and resume with prior context.
 - [ ] CI, security basics, and cross-service diagnostics cover the complete flow, including the required [workspace-browser-regression](workspace-browser-regression.md) renderer/real-service/session/privacy/cleanup evidence and separate full voice acceptance.
 - [ ] Local Compose and one production environment pass the slice acceptance.
 
@@ -44,9 +46,13 @@ The account/storage boundary merged in PR #28, conversation API/transactional co
 
 The service diagnostics foundation merged in PR #33 and portable service/container regression in PR #34. Frontend error/privacy and strict origin configuration merged in PR #37. Compatible dependency PR #36 and schema/legacy PR #38 are merged; PR #38 merged as acf433a6c73673732e8a05040d4b311c08f1c0f1 after both review axes and local evidence. Its 129 automated tests, actual isolated service/controller/process/container/browser checks and zero-high/critical audit are recorded in that completed plan. Lower-severity findings, the inherited shared UI 23 diagnostics and widget footer TS2367 remain explicit; none establishes full voice or production acceptance.
 
-The [workspace-browser-regression](workspace-browser-regression.md) closes out in PR #39 with verified renderer, actual service-backed browser/session/privacy/recovery, joined cleanup and bounded diagnostic shutdown evidence. Its functional source `407f849` passes the complete scoped local gates and both independent reviews; hosted execution remains waived rather than passed. This satisfies the portable browser portion absorbed by this plan. The combined CI/security/diagnostics checkbox remains unchecked until voice and final deployed lifecycle evidence are complete. All completed predecessor plans remain frozen; this unstarted umbrella owns that reconciliation.
+The [workspace-browser-regression](workspace-browser-regression.md) closed out in PR #39 with verified renderer, actual service-backed browser/session/privacy/recovery, joined cleanup and bounded diagnostic shutdown evidence. Its functional source `407f849` passed the complete scoped local gates and both independent reviews under the historical hosted waiver. This satisfies the portable browser portion absorbed by this plan. All completed predecessor plans remain frozen; this active umbrella owns final release reconciliation.
 
-Voice #40 and full voice-related #24/#25 criteria remain open. The unfunded Vapi #23/draft PR #35 are superseded and unimplemented. The authorized existing-Free-Tier Gemini probe passes controlled audio/transcription/repeat/interruption/fresh-context scenarios, as recorded in the [completed probe plan](gemini-live-probe.md). Full product mapping, microphone/playback and PostgreSQL voice recovery remain unimplemented under the Gemini plan. No paid funding, upgrade or billing change is authorized. Railway/deployment stays deferred to #26. The hosted-CI billing/access waiver permits reviewed local gates while hosted execution is unavailable, never a hosted pass or a production auth bypass. Existing Convex data remains untouched and the central local change journal stays ignored.
+Voice #40 is complete through merged PR #51, including the accepted physical blue-pine conversation and fresh-session contextual resume with durable completed rows. Shared transaction ownership #52/PR #53 is complete. Local voice correlation is complete through PR #44, and combined lifecycle/portable CI #25 is complete through PR #45. Vapi #23/draft PR #35 remain superseded. The separate [probe plan](gemini-live-probe.md) remains provider-only evidence; the later application/physical acceptance supplies the checked voice criterion.
+
+PRs #55/#58/#56/#57 added safe product entrypoints, retained widget build, verified backend local operations/recovery, production web packaging and the deployed observability/security runbook. Their required hosted jobs passed; the former billing lock is historical. A fresh PR #59 audit later disclosed retained Convex findings, with narrow remediation tracked in #60; these new findings are not waived. The [owner frontend rehearsal](../docs/owner-compose-verification.md) now verifies fresh complete Compose, real Clerk sign-in and exact durable recovery through independent worker/API/realtime/frontend restarts at source `98e232e109725c24f66472d855442515ed725200`, using deterministic text without new provider calls.
+
+The combined CI/security/diagnostics and local-plus-production criteria remain unchecked for their unfinished deployed scope. #24 retains production secret/HTTPS/WSS and operational evidence; #26 retains verified zero-charge hosting, target configuration, the full deployed lifecycle and final release records. No paid funding, billing activation, production auth bypass or Convex data operation is authorized. Existing Convex data remains untouched, and the central local change journal stays ignored.
 
 ## Follow-ups
 

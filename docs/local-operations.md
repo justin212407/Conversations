@@ -225,6 +225,7 @@ Executed on 2026-12-10 against merged `main` (`1e1bb08c86fc1659a3a71493d0b2ba43a
 ## Evidence still required
 
 The rehearsal above verifies fresh Compose backend setup, idempotent migrations, independent service restarts, `pg_dump` / isolated `pg_restore`, and compatible-revision rollback using synthetic RS256 backend authentication and `TEXT_PROVIDER=deterministic`.
-A release owner still needs to record real owner-configured Clerk `--profile frontend` browser sign-in plus restart recovery and host-frontend verification when owner credentials are used.
+The [owner-configured frontend rehearsal](owner-compose-verification.md) now records real Clerk `--profile frontend` browser sign-in, initially empty history, UI text completion, reload/list/reopen and durable continuation after independent worker/API/realtime/frontend restarts on source `98e232e109725c24f66472d855442515ed725200`.
+It uses fresh isolated volumes, deterministic text and no live Gemini calls. The separate host-only frontend command remains unexecuted; it is an alternative to the verified Compose frontend path.
 Existing synthetic Linux gates remain separate regression evidence.
 Deployed TLS/WSS, platform secret storage, collector networking, and cloud recovery remain production `#26` checks, not passes supplied by this document.
