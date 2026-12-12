@@ -4,11 +4,11 @@ Research checked **2026-12-13**, repository base `98e232e`. **No deployable $0 a
 
 ## Comparison
 
-| Option | Current official offering | Fit for this repository |
-| --- | --- | --- |
+| Option          | Current official offering                                                                                                                                                                                                                                                                                                                      | Fit for this repository                                                                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OCI Always Free | ARM A1: **2 OCPU / 12 GB** total; **200 GB** combined boot/block storage, **20 GB** object storage in Always-Free-only status, **150 Vault secrets**. Compute and free block storage require the tenancy's home region. [Resource documentation](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | Proposed single VM, six separate application/data containers plus ingress and bounded diagnostics; two independent PostgreSQL/Redis data volumes. Resource and ARM-image compatibility still need measurement. |
-| Railway Free | $5 recurring usage credit, three services, one 0.5 GB volume; outbound inactivity causes sleep and exhausted credit stops services. Trial/anonymous VMs are time-bounded. [Free plan](https://docs.railway.com/pricing/free-plan) | Current six-service/two-volume layout does not fit; credit is not an always-on workload guarantee. |
-| Render Free | No persistent disks for free web services; free PostgreSQL expires after 30 days and free Key Value loses state on restart. [Free limits](https://render.com/docs/free) | Fails enduring PostgreSQL/Redis persistence; not a substitute without changing requirements. |
+| Railway Free    | $5 recurring usage credit, three services, one 0.5 GB volume; outbound inactivity causes sleep and exhausted credit stops services. Trial/anonymous VMs are time-bounded. [Free plan](https://docs.railway.com/pricing/free-plan)                                                                                                              | Current six-service/two-volume layout does not fit; credit is not an always-on workload guarantee.                                                                                                             |
+| Render Free     | No persistent disks for free web services; free PostgreSQL expires after 30 days and free Key Value loses state on restart. [Free limits](https://render.com/docs/free)                                                                                                                                                                        | Fails enduring PostgreSQL/Redis persistence; not a substitute without changing requirements.                                                                                                                   |
 
 OCI capacity may be unavailable. Idle VM reclamation can apply after seven days of low CPU/network/memory utilization; this is not an availability guarantee. [Resource documentation](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) Oracle requires card identity verification and may place temporary authorization holds, normally released by the bank in three to five days; free use has no SLA. [FAQ](https://www.oracle.com/cloud/free/faq/) Paid upgrade requires an explicit choice; Oracle says cards are not charged unless the owner elects to upgrade. [Signup documentation](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm) If even temporary holds are unacceptable, reject this candidate. Do not use trial-only shapes, artificial load, account cycling or a paid fallback.
 
@@ -23,6 +23,25 @@ A plausible $0 DNS candidate is an approved `owner.is-a.dev` name: the service i
 TLS need not require a purchased certificate: Let's Encrypt is a free CA; Caddy can obtain/renew public-name certificates when DNS, reachable ports 80/443 and persistent certificate storage are configured. [Let's Encrypt](https://letsencrypt.org/getting-started/), [Caddy prerequisites](https://caddyserver.com/docs/automatic-https) A certificate does not resolve Clerk domain eligibility. Without accepted no-cost DNS and a real production Clerk instance, the strict $0 route stays blocked.
 
 ## Proposed topology and configuration work
+
+```mermaid
+flowchart LR
+  Browser[Browser] -->|HTTPS and WSS| Ingress
+  subgraph VM[Proposed single Always Free VM]
+    Ingress[TLS ingress] -->|UI| Web[Next.js]
+    Ingress -->|REST and voice audio| API
+    Ingress -->|Application socket| Realtime
+    API --> PG[PostgreSQL]
+    API --> Redis
+    Worker --> PG
+    Worker --> Redis
+    Realtime --> Redis
+    Realtime -->|Private authorization| API
+  end
+  API -->|Server-owned voice| Gemini
+  Worker -->|Server-owned text| Gemini
+  Browser -->|Sign-in| Clerk
+```
 
 Keep web, API, worker, realtime, PostgreSQL and Redis as separate Compose services on one Linux ARM host. This preserves the [logical boundaries](../specs/architecture.md#responsibilities), while sharing one host creates a common failure domain. Use the existing production `web` and `services` [Docker targets](../Dockerfile), not the development Compose frontend. ARM manifests, native dependencies, build memory and bounded collectors require verification before selection.
 
