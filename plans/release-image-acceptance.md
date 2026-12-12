@@ -26,16 +26,18 @@ The runtime implementation already exists on merged main. This acceptance task c
 ## Validation
 
 - [x] Reviewed source and build-context provenance are pinned; owner files are excluded and local resource ownership is explicit.
-- [ ] Exact-source production image builds with the optional public DSN omitted.
-- [ ] Exact-source production image builds with a synthetic public DSN configured.
-- [ ] Both images contain only expected public configuration, no server-secret image settings, and run as the non-root user.
-- [ ] Both start on a custom port and return a successful sign-in response without exposing synthetic server canaries.
-- [ ] Synthetic browser/output checks and scoped cleanup are recorded with their actual limitations.
+- [x] Exact-source production image builds with the optional public DSN omitted.
+- [x] Exact-source production image builds with a synthetic public DSN configured.
+- [x] Both images contain only expected public configuration, no server-secret image settings, and run as the non-root user.
+- [x] Both start on a custom port and return a successful sign-in response without exposing synthetic server canaries.
+- [x] Synthetic browser/output checks and scoped cleanup are recorded with their actual limitations.
 - [ ] Documentation, PR media and required independent reviews identify the exact verified artifact and preserve unfinished release acceptance.
 
 ## Notes
 
 PR #56 is actually merged at the reviewed source above. Its broader `release-deployment` plan remains planned because real hosting and deployed checks are still incomplete; those external gates do not prevent this independent local image verification. No cloud, live provider, owner browser/session or existing database data is needed for the image smoke tests.
+
+Actual results and boundaries are recorded in [production image verification](../docs/production-image-verification.md). All 23 JavaScript assets per image returned HTTP 200 and matched image files; the configured public DSN appeared in one configured-image asset and zero omitted-image assets. Real Chromium navigation redirected to the deliberately nonexistent synthetic Clerk development handshake; no authenticated browser or Sentry-execution acceptance is claimed. Independent review, PR media and publication remain unfinished.
 
 ## Follow-ups
 
