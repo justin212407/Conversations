@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [lifecycle-voice-completion]
 specs:
   - specs/architecture.md
   - specs/behaviors/observability.md
 issues: [26]
+pr: 59
 ---
 
 # Plan: Verify the final production image
@@ -31,13 +32,15 @@ The runtime implementation already exists on merged main. This acceptance task c
 - [x] Both images contain only expected public configuration, no server-secret image settings, and run as the non-root user.
 - [x] Both start on a custom port and return a successful sign-in response without exposing synthetic server canaries.
 - [x] Synthetic browser/output checks and scoped cleanup are recorded with their actual limitations.
-- [ ] Documentation, PR media and required independent reviews identify the exact verified artifact and preserve unfinished release acceptance.
+- [x] Documentation, PR media and required independent reviews identify the exact verified artifact and preserve unfinished release acceptance.
 
 ## Notes
 
 PR #56 is actually merged at the reviewed source above. Its broader `release-deployment` plan remains planned because real hosting and deployed checks are still incomplete; those external gates do not prevent this independent local image verification. No cloud, live provider, owner browser/session or existing database data is needed for the image smoke tests.
 
-Actual results and boundaries are recorded in [production image verification](../docs/production-image-verification.md). All 23 JavaScript assets per image returned HTTP 200 and matched image files; the configured public DSN appeared in one configured-image asset and zero omitted-image assets. Real Chromium navigation redirected to the deliberately nonexistent synthetic Clerk development handshake; no authenticated browser or Sentry-execution acceptance is claimed. Independent review, PR media and publication remain unfinished.
+Actual results and boundaries are recorded in [production image verification](../docs/production-image-verification.md). All 23 JavaScript assets per image returned HTTP 200 and matched image files; the configured public DSN appeared in one configured-image asset and zero omitted-image assets. Real Chromium navigation redirected to the deliberately nonexistent synthetic Clerk development handshake; no authenticated browser or Sentry-execution acceptance is claimed. Functional reviews, embedded media and publication are recorded below.
+
+PR #59 publishes that source-pinned receipt with two actual report screenshots and a clearly labelled existing unchanged-primary-runtime flow recording. Remote image/video rendering and screenshot byte identity were verified before temporary media deletion. Both independent review axes and the separate exact-head free Glyph review pass functional `b4c8085`; final closeout reviews and required CI gate the normal merge. The newly disclosed retained dependency findings are resolved by merged PR #61 / completed #60; this branch is rebased onto that merged prerequisite. This evidence still describes the actual images built from `98e232e`, not a new cloud artifact or authenticated browser result.
 
 ## Follow-ups
 
