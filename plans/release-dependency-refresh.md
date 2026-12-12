@@ -24,12 +24,16 @@ Resolve the newly disclosed retained Convex/helper findings that failed the full
 
 ## Validation
 
-- [ ] Exact compatible patched resolutions and focused lockfile delta verified; root dependencies and scanner unchanged.
-- [ ] Clean frozen install and fresh whole-workspace audit pass with zero high/critical findings.
-- [ ] Offline legacy contracts, backend compiler and retained widget type/build gates verified without remote work or old-data mutation.
-- [ ] Relevant portable product/service/frontend gates pass, with exact limitations documented.
+- [x] Exact compatible patched resolutions and focused lockfile delta verified; root dependencies and scanner unchanged.
+- [x] Clean frozen install and fresh whole-workspace audit pass with zero high/critical findings.
+- [x] Offline legacy contracts, backend compiler and retained widget type/build gates verified without remote work or old-data mutation.
+- [x] Relevant portable product/service/frontend gates pass, with exact limitations documented.
 - [ ] Root independently reviews the final source and completes integration/media/CI evidence before merge and plan closeout.
 
 ## Risks / unknowns
 
 Public advisories can change after a successful scan. Declared compatible peers do not prove runtime/component compatibility; existing offline fixtures remain required. Installation must preserve already-locked unrelated versions and optional peers. No offline result claims a Convex deployment, live authentication/provider acceptance or hosted CI pass.
+
+## Implementation checkpoint
+
+The [scoped verification record](../docs/release-dependency-refresh.md) records the exact supported pins, lockfile hash, shipped security checks, three new offline helper behavior tests and actual local commands. The complete audit now passes with zero high/critical findings and visible lower severities. Retained backend/widget checks pass. The complete macOS harness still fails five Linux-only process tests, and shared UI retains its documented 23 diagnostics. Root owns independent review and Linux/integration/media/CI reconciliation before merge; this plan remains in progress.

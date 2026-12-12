@@ -217,7 +217,7 @@ importers:
         version: 3.0.44(zod@4.6.7)
       '@convex-dev/agent':
         specifier: 0.2.12
-        version: 0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7))(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7))(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)
       '@hookform/resolvers':
         specifier: ^5.2.0
         version: 5.4.0(react-hook-form@7.78.0(react@19.2.4))
@@ -240,8 +240,8 @@ importers:
         specifier: 5.0.285
         version: 5.0.285(zod@4.6.7)
       convex:
-        specifier: 1.42.0
-        version: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        specifier: 1.48.0
+        version: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       hono:
         specifier: 4.12.25
         version: 4.12.25
@@ -360,16 +360,16 @@ importers:
         version: 3.7.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@convex-dev/agent':
         specifier: 0.2.12
-        version: 0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7))(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7))(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)
       ai:
         specifier: 5.0.285
         version: 5.0.285(zod@4.6.7)
       convex:
-        specifier: 1.42.0
-        version: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        specifier: 1.48.0
+        version: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       convex-helpers:
-        specifier: ^0.1.119
-        version: 0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7)
+        specifier: 0.1.132
+        version: 0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7)
       hono:
         specifier: 4.12.25
         version: 4.12.25
@@ -388,7 +388,7 @@ importers:
         version: link:../typescript-config
       convex-test:
         specifier: 0.0.54
-        version: 0.0.54(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))
+        version: 0.0.54(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))
       typescript:
         specifier: latest
         version: 6.0.3
@@ -4350,15 +4350,15 @@ packages:
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
-  convex-helpers@0.1.119:
-    resolution: {integrity: sha512-fGNK9KAlBLk8Un729ZXBqD9S5jy910nxSrH6PloIL/Gl6TalFJvjN8+xCCwahlox8Ft+bb54SSg9MbcrsQb98w==}
+  convex-helpers@0.1.132:
+    resolution: {integrity: sha512-h5VZET4cGo7/gN0fkJCD8udIo7Eeks75XsiVyL09H+wK47KAEg1g0JthMYaUERyUfcIjXz9CYZZnipN1dkGPWQ==}
     hasBin: true
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
-      convex: ^1.32.0
+      convex: ^1.46.0
       hono: ^4.0.5
       react: ^17.0.2 || ^18.0.0 || ^19.0.0
-      typescript: ^5.5 || ^6.0.0
+      typescript: ^5.5 || ^6.0.0 || ^7.0.0
       zod: ^3.25.0 || ^4.0.0
     peerDependenciesMeta:
       '@standard-schema/spec':
@@ -4377,9 +4377,9 @@ packages:
     peerDependencies:
       convex: ^1.32.0
 
-  convex@1.42.0:
-    resolution: {integrity: sha512-KS1U+YkE7N7jDfucPW28iNehnb9/N5n9RJmdAFNdPIHTeNpbLKNqk1pJHp4ajHyMBAhGmri8Z4S1lc1LjliZWQ==}
-    engines: {node: '>=18.0.0', npm: '>=7.0.0'}
+  convex@1.48.0:
+    resolution: {integrity: sha512-M9jEgTvCN8ziP/VgQQUH+j0ijM7g+NmQd8tFlvETK8/HMC/aaqHZwcu4hBO30X5DV2VIyYK4mOoLQGIb1766ew==}
+    engines: {node: '>=20.0.0', npm: '>=7.0.0'}
     hasBin: true
     peerDependencies:
       '@auth0/auth0-react': ^2.0.1
@@ -7577,22 +7577,22 @@ snapshots:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
 
-  '@convex-dev/agent@0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7))(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)':
+  '@convex-dev/agent@0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7))(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)':
     dependencies:
       '@ai-sdk/provider-utils': 3.0.44(zod@4.6.7)
       ai: 5.0.285(zod@4.6.7)
-      convex: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
-      convex-helpers: 0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7)
+      convex: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      convex-helpers: 0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7)
     optionalDependencies:
       '@ungap/structured-clone': 1.3.1
       react: 19.2.4
 
-  '@convex-dev/agent@0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7))(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)':
+  '@convex-dev/agent@0.2.12(patch_hash=9471b0505bebe9e5b49337c3630c65e51ae89884c0f3d5300d4f543bef188327)(@ai-sdk/provider-utils@3.0.44(zod@4.6.7))(ai@5.0.285(zod@4.6.7))(convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7))(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(react@19.2.4)':
     dependencies:
       '@ai-sdk/provider-utils': 3.0.44(zod@4.6.7)
       ai: 5.0.285(zod@4.6.7)
-      convex: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
-      convex-helpers: 0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7)
+      convex: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      convex-helpers: 0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7)
     optionalDependencies:
       '@ungap/structured-clone': 1.3.1
       react: 19.2.4
@@ -10635,9 +10635,9 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7):
+  convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@5.9.3)(zod@4.6.7):
     dependencies:
-      convex: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      convex: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       hono: 4.12.25
@@ -10645,9 +10645,9 @@ snapshots:
       typescript: 5.9.3
       zod: 4.6.7
 
-  convex-helpers@0.1.119(@standard-schema/spec@1.1.0)(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7):
+  convex-helpers@0.1.132(@standard-schema/spec@1.1.0)(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4))(hono@4.12.25)(react@19.2.4)(typescript@6.0.3)(zod@4.6.7):
     dependencies:
-      convex: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      convex: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       hono: 4.12.25
@@ -10655,11 +10655,11 @@ snapshots:
       typescript: 6.0.3
       zod: 4.6.7
 
-  convex-test@0.0.54(convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)):
+  convex-test@0.0.54(convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)):
     dependencies:
-      convex: 1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+      convex: 1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
 
-  convex@1.42.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
+  convex@1.48.0(@clerk/react@6.7.1(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
     dependencies:
       esbuild: 0.27.0
       prettier: 3.8.1
