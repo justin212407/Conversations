@@ -19,7 +19,7 @@
     "@workspace/math": "workspace:*",
     "@workspace/ui": "workspace:*",
     "agent^0.1.16": "link:@convex-dev/agent^0.1.16",
-    "convex": "1.42.0",
+    "convex": "1.48.0",
     "jotai": "^2.20.1",
     "jotai-family": "^1.0.2",
     "lucide-react": "^1.16.0",
