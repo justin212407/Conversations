@@ -9,7 +9,7 @@ specs:
   - specs/behaviors/service-regression.md
 issues: [40, 24, 25, 26]
 awaits:
-  - Owner-accessible deployment target with verified zero expenditure and actual deployed voice/text/security/operational evidence under #26 and #24.
+  - "Owner-accessible deployment target with verified zero expenditure and actual deployed voice/text/security/operational evidence under #26 and #24."
 ---
 
 # Plan: Durable conversation
@@ -50,10 +50,12 @@ The [workspace-browser-regression](workspace-browser-regression.md) closed out i
 
 Voice #40 is complete through merged PR #51, including the accepted physical blue-pine conversation and fresh-session contextual resume with durable completed rows. Shared transaction ownership #52/PR #53 is complete. Local voice correlation is complete through PR #44, and combined lifecycle/portable CI #25 is complete through PR #45. Vapi #23/draft PR #35 remain superseded. The separate [probe plan](gemini-live-probe.md) remains provider-only evidence; the later application/physical acceptance supplies the checked voice criterion.
 
-PRs #55/#58/#56/#57 added safe product entrypoints, retained widget build, verified backend local operations/recovery, production web packaging and the deployed observability/security runbook. Their required hosted jobs passed; the former billing lock is historical. A fresh PR #59 audit later disclosed retained Convex findings, with narrow remediation tracked in #60; these new findings are not waived. The [owner frontend rehearsal](../docs/owner-compose-verification.md) now verifies fresh complete Compose, real Clerk sign-in and exact durable recovery through independent worker/API/realtime/frontend restarts at source `98e232e109725c24f66472d855442515ed725200`, using deterministic text without new provider calls.
+PRs #55/#58/#56/#57 added safe product entrypoints, retained widget build, verified backend local operations/recovery, production web packaging and the deployed observability/security runbook. Their required hosted jobs passed; the former billing lock is historical. A fresh PR #59 audit later disclosed retained Convex findings, remediated through completed #60/merged PR #61 with a zero-high/critical audit and passing required hosted checks. Merged PR #59 publishes the exact source-pinned production-image receipt. The [owner frontend rehearsal](../docs/owner-compose-verification.md) now verifies fresh complete Compose, real Clerk sign-in and exact durable recovery through independent worker/API/realtime/frontend restarts at source `98e232e109725c24f66472d855442515ed725200`, using deterministic text without new provider calls.
 
 The combined CI/security/diagnostics and local-plus-production criteria remain unchecked for their unfinished deployed scope. #24 retains production secret/HTTPS/WSS and operational evidence; #26 retains verified zero-charge hosting, target configuration, the full deployed lifecycle and final release records. No paid funding, billing activation, production auth bypass or Convex data operation is authorized. Existing Convex data remains untouched, and the central local change journal stays ignored.
 
 ## Follow-ups
 
 Later features remain in Slices 2–5.
+
+Tracked as #26: draft PR #63's free-hosting alternative requires owner review, actual zero-charge capacity/domain/authentication verification and a separate deployment implementation before the remaining deployed acceptance can be completed.

@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [lifecycle-voice-completion]
 specs:
   - specs/architecture.md
   - specs/behaviors/service-regression.md
 issues: [26]
+pr: 62
 ---
 
 # Plan: Rehearse the fresh owner-configured frontend
@@ -41,7 +42,7 @@ schema, dependency or provider policy changes are planned.
 - [x] Create, deterministic text completion, reload, reopen and continuation work through the real UI.
 - [x] Independent worker, API, realtime and web restarts preserve exact durable message/operation identities and permit further turns.
 - [x] Product-only media, secret-safe receipt, private retained state and scoped shutdown are recorded.
-- [ ] Required independent reviews, media-bearing PR and hosted checks pass before merge.
+- [x] Required independent reviews, media-bearing PR and hosted checks pass before merge.
 
 ## Notes
 
@@ -49,6 +50,8 @@ This rehearsal is independent of the synthetic final-image receipt: it exercises
 the existing Compose `frontend` development target, not the production `web`
 target. It does not re-run live Gemini or microphone acceptance. Existing Convex
 data and all existing owner/other-project stacks remain untouched.
+
+Both independent review axes pass functional evidence `c45ba05`; the rebased functional head `52b32daf6d28cfff16e47fca55e31754aaa20550` passes all required jobs in hosted run 49020591963. PR #62 embeds two actual current screenshots and two sampled viewport recordings, with remote rendering/byte identity verified before exact local media deletion. The stack is stopped with both volumes and a private catalog-checked backup retained. This closeout adds documentation/plan metadata only and incorporates merged image receipt PR #59; actual local-runtime evidence remains pinned to `98e232e`. Final exact-head reviews and renewed required CI gate the normal merge.
 
 ## Follow-ups
 

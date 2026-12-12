@@ -117,6 +117,12 @@ are retained for the owner. No `down --volumes`, shared-stack stop, global prune
 Convex action occurred. Resume uses the same explicit project/env/override and
 `--profile frontend up --no-build -d`; values remain private.
 
+## Review and portable verification
+
+[Hosted run 49020591963](https://github.com/justin212407/Conversations/actions/runs/49020591963), at functional head `52b32daf6d28cfff16e47fca55e31754aaa20550`, passes all required foundation, dependencies and frontend jobs after incorporating merged dependency remediation PR #61. The primary application, Dockerfile and Compose runtime source is unchanged from the actual `98e232e` rehearsal; the source pin above is not a claim of a second owner test at a later revision.
+
+Both independent specification/standards reviews pass the functional evidence. PR #62 publishes the two actual screenshots and two recordings; all rendered elements and downloaded bytes were verified before temporary screenshots, videos and raw viewport frames were removed. Private receipts, configuration, backup and retained volumes remain outside Git. This documentation-only closeout still requires renewed exact-head review and green required checks before normal merge.
+
 ## Remaining release work
 
 No application code, schema, dependency, authentication policy or runtime
@@ -125,4 +131,5 @@ unexecuted alternative; the complete Compose frontend path above is verified.
 Production hosting/configuration, deployed HTTPS/WSS and secret boundaries,
 observability, outages/drain and the final deployed voice/text lifecycle remain
 under #26/#24. The new dependency advisory remediation is tracked separately in
-#60. Epic #15 remains open.
+#60 and merged PR #61. The free-hosting proposal is draft PR #63 for owner review;
+no new provider is selected by this evidence. Epic #15 remains open.

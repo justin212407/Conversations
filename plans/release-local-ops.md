@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [service-regression, workspace-browser-regression]
 specs:
   - specs/architecture.md
   - specs/behaviors/service-regression.md
 issues: [26]
+pr: 62
 ---
 
 # Plan: Reproducible local operations
@@ -35,7 +36,7 @@ No desired runtime behavior changes in this slice.
 - [x] Clean owner-configured frontend profile signs in and recovers durable history after independent service restart.
 - [x] Owned backup restores into a separate fresh project and preserves expected message/operation identities after migrations.
 - [x] Rollback/recovery rehearsal establishes a compatible application revision or verified restore procedure.
-- [ ] Release owner reviews documentation and records actual evidence before closeout.
+- [x] Release owner reviews documentation and records actual evidence before closeout.
 
 ## Risks / unknowns
 
@@ -47,9 +48,9 @@ Local Compose backend/migration/restart/backup/restore/rollback rehearsals passe
 
 Original source audit started at `39757767249e574fd7ba4ca3e25afaec3f209126` and was rebased onto merged PR #55 (`1e1bb08c86fc1659a3a71493d0b2ba43ac476152`).
 Executed isolated unique-project rehearsals on 2026-12-10 (`conversations-local-ops-rehearsal-a` and `conversations-local-ops-rehearsal-b`, private `0600` env/override files, `TEXT_PROVIDER=deterministic`, synthetic RS256 JWT): fresh setup, 5 migrations (`0000`-`0004`) + idempotent re-migrate, `/health/ready` `200`, empty initial history, Turn 1 write, independent `worker`/`api`/`realtime` restarts, Turn 2 write, `pg_dump -Fc` (`36K`) -> isolated `pg_restore` -> exact 1 conversation / 4 message IDs / 2 operation IDs / 5 migrations preserved + Turn 3 write (6 messages), compatible revision `39757767` rollback reading all 6 messages intact, and clean scoped teardown of disposable resources only.
-The 2026-12-13 owner frontend rehearsal at merged source `98e232e109725c24f66472d855442515ed725200` separately verifies real Clerk sign-in, a fresh empty workspace and exact durable identity retention across browser reload/reopen and independent worker/API/realtime/frontend restarts. Final reviewed evidence/PR closeout remains pending; production release closeout belongs to #26.
+The 2026-12-13 owner frontend rehearsal at merged source `98e232e109725c24f66472d855442515ed725200` separately verifies real Clerk sign-in, a fresh empty workspace and exact durable identity retention across browser reload/reopen and independent worker/API/realtime/frontend restarts. Both independent review axes pass the evidence, and PR #62 embeds verified current screenshots and two recordings with zero audio tracks. Hosted run 49020591963 at functional head `52b32daf6d28cfff16e47fca55e31754aaa20550` passes all required jobs. Exact-head closeout reviews and renewed CI remain merge gates; production release closeout belongs to #26.
 
 ## Follow-ups
 
-Tracked as `#26` - owner-configured local frontend profile sign-in, production configuration, deployment, secret handling, and actual deployed recovery evidence.
+Tracked as `#26` - production configuration, deployment, secret handling, and actual deployed recovery evidence.
 This runbook does not close `#15`, `#24`, or `#26`.
