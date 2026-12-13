@@ -3,12 +3,7 @@ import {
   type Diagnostics,
   type DiagnosticSpan,
 } from "@conversations/service-runtime"
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto"
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import type { Redis } from "ioredis"
 import { type ConversationStore } from "@conversations/database"
 import { domainEventSchema, durableChannel } from "@conversations/shared"
@@ -26,6 +21,7 @@ type StoredGrant = {
   origin: string
   authorization: string
   expiresAt: number
+  ticketExpiresAt: number
 }
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex")
@@ -65,7 +61,9 @@ export function createRealtimeApi(options: {
         typeof grant.conversationId !== "string" ||
         typeof grant.origin !== "string" ||
         typeof grant.authorization !== "string" ||
-        !Number.isFinite(grant.expiresAt)
+        !Number.isFinite(grant.expiresAt) ||
+        !Number.isFinite(grant.ticketExpiresAt) ||
+        grant.ticketExpiresAt > grant.expiresAt
       )
         throw new Error()
       return grant
@@ -73,6 +71,16 @@ export function createRealtimeApi(options: {
       throw new AuthenticationError()
     }
   }
+  const authority = (ticket: string, grant: StoredGrant) => ({
+    ticketHash: digest(ticket),
+    purpose: "history" as const,
+    accountId: grant.accountId,
+    conversationId: grant.conversationId,
+    origin: grant.origin,
+    voiceSessionId: null,
+    ticketExpiresAt: new Date(grant.ticketExpiresAt),
+    expiresAt: new Date(grant.expiresAt),
+  })
   return {
     authorizeInternal(header: string | undefined) {
       available()
@@ -109,14 +117,17 @@ export function createRealtimeApi(options: {
         origin,
         authorization: authorization!,
         expiresAt: Math.min(session.expiresAt, Date.now() + 300000),
+        ticketExpiresAt: expiresAt,
       }
-      await redis.set(
+      await store.transport.issue(authority(ticket, grant))
+      const stored = await redis.set(
         key("ticket", ticket),
         JSON.stringify(grant),
         "PXAT",
         expiresAt,
         "NX"
       )
+      if (stored !== "OK") throw new AuthenticationError()
       const url = new URL(config.REALTIME_PUBLIC_URL)
       url.searchParams.set("ticket", ticket)
       return {
@@ -134,9 +145,13 @@ export function createRealtimeApi(options: {
       )
         throw new AuthenticationError()
       const grant = parse(await redis.getdel(key("ticket", ticket)))
-      if (grant.origin !== origin) throw new AuthenticationError()
-      const scope = await verify(grant),
-        connectionId = randomUUID()
+      if (grant.origin !== origin || grant.ticketExpiresAt <= Date.now())
+        throw new AuthenticationError()
+      const scope = await verify(grant)
+      const connectionId = await store.transport.consume(
+        authority(ticket, grant)
+      )
+      if (!connectionId) throw new AuthenticationError()
       await redis.set(
         key("grant", connectionId),
         JSON.stringify(grant),
@@ -148,9 +163,20 @@ export function createRealtimeApi(options: {
     async check(connectionId: string) {
       available()
       const grant = parse(await redis.get(key("grant", connectionId)))
-      return { connectionId, ...(await verify(grant)) }
+      const scope = await verify(grant)
+      if (
+        !(await store.transport.active(connectionId, {
+          accountId: grant.accountId,
+          conversationId: grant.conversationId,
+          origin: grant.origin,
+          expiresAt: new Date(grant.expiresAt),
+        }))
+      )
+        throw new AuthenticationError()
+      return { connectionId, ...scope }
     },
     async release(connectionId: string) {
+      await store.transport.release(connectionId)
       await redis.del(key("grant", connectionId))
     },
   }

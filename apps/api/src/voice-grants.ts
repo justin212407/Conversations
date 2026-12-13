@@ -43,6 +43,16 @@ export function createVoiceGrants(options: {
   auth: AuthConfig | undefined
   config: VoiceConfig
 }) {
+  const authority = (ticket: string, grant: VoiceGrant) => ({
+    ticketHash: createHash("sha256").update(ticket).digest("hex"),
+    purpose: "audio" as const,
+    accountId: grant.accountId,
+    conversationId: grant.conversationId,
+    origin: grant.origin,
+    voiceSessionId: grant.sessionId,
+    ticketExpiresAt: new Date(grant.ticketExpiresAt),
+    expiresAt: new Date(grant.expiresAt),
+  })
   const key = (ticket: string) =>
     options.config.redisPrefix +
     ":audio-ticket:" +
@@ -115,6 +125,7 @@ export function createVoiceGrants(options: {
         ticketExpiresAt,
         ...(context ? { correlation: context } : {}),
       }
+      await options.store.transport.issue(authority(ticket, grant))
       const stored = await options.redis.set(
         key(ticket),
         JSON.stringify(grant),
@@ -171,6 +182,8 @@ export function createVoiceGrants(options: {
       }
       const session = voiceSessionSchema.parse(await check(grant))
       if (session.status !== "starting") throw new AuthenticationError()
+      if (!(await options.store.transport.consume(authority(ticket, grant))))
+        throw new AuthenticationError()
       return grant
     },
   }

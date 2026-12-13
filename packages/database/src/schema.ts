@@ -35,6 +35,52 @@ export const accounts = pgTable(
   ]
 )
 
+export const transportTickets = pgTable(
+  "transport_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketHash: varchar("ticket_hash", { length: 64 }).notNull().unique(),
+    purpose: text("purpose").$type<"history" | "audio">().notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id),
+    origin: text("origin").notNull(),
+    voiceSessionId: uuid("voice_session_id"),
+    ticketExpiresAt: timestamp("ticket_expires_at", {
+      withTimezone: true,
+    }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.voiceSessionId, table.conversationId],
+      foreignColumns: [voiceSessions.id, voiceSessions.conversationId],
+    }),
+    index("transport_tickets_expiry_idx").on(table.expiresAt),
+    check(
+      "transport_tickets_hash",
+      sql`${table.ticketHash} ~ '^[a-f0-9]{64}$'`
+    ),
+    check(
+      "transport_tickets_scope",
+      sql`(${table.purpose} = 'history' AND ${table.voiceSessionId} IS NULL) OR (${table.purpose} = 'audio' AND ${table.voiceSessionId} IS NOT NULL)`
+    ),
+    check(
+      "transport_tickets_deadlines",
+      sql`${table.ticketExpiresAt} <= ${table.expiresAt} AND ${table.expiresAt} > ${table.createdAt}`
+    ),
+    check("transport_tickets_origin", sql`char_length(${table.origin}) > 0`),
+  ]
+)
+
 export const conversationStatus = pgEnum("conversation_status", [
   "active",
   "archived",

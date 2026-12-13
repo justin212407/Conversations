@@ -39,7 +39,7 @@ Client request IDs are unique within an authenticated account across conversatio
 
 ## WebSocket boundary
 
-The API issues a conversation-scoped ticket valid for 60 seconds. Redis stores its one-use state; realtime redeems it atomically and obtains only its authorized account/conversation scope. Do not send Clerk tokens in socket query strings. Ticket-bearing URLs are redacted from logs. Connections enforce allowed Origin and bounded payload size.
+The API issues a conversation-scoped ticket valid for 60 seconds. Redis stores bounded delivery state; PostgreSQL retains hashed one-use/release authority according to [transport recovery](../behaviors/transport-ticket-recovery.md). Realtime redeems it atomically and obtains only its authorized account/conversation scope, even after Redis-only rollback. Do not send Clerk tokens in socket query strings. Ticket-bearing URLs are redacted from logs. Connections enforce allowed Origin and bounded payload size.
 
 Server envelopes use `{ version: 1, eventId, type, conversationId, sequence, occurredAt, payload }`. Planned durable types include conversation updates, message completion/failure, and voice-session lifecycle events. Transient message deltas have message identity and a replaceable partial snapshot. Event payloads contain application concepts, not Gemini/Convex objects.
 
