@@ -82,6 +82,46 @@ Production requires explicit HTTPS frontend origins and WSS public socket URLs. 
 
 Keep all secret-bearing env/scrape files ignored and outside images. The service telemetry package is server-only; shared application contracts import no SDK. Optional frontend diagnostics follow the separate error-only boundary below. Dependency scanning remains #25 and rate limiting remains Slice 2.
 
+### Separate operational listeners
+
+API and realtime accept optional server-only `PUBLIC_PORT`. When absent, the
+existing `HOST`/`PORT` listener and local Compose probes remain unchanged. When
+present, `HOST`/`PUBLIC_PORT` serves product REST/OpenAPI and the existing voice or
+history WebSocket; `HOST`/`PORT` serves health, protected metrics and API internal
+realtime authorization. Both ports must be valid and distinct. Empty/invalid
+values, equal ports and any worker `PUBLIC_PORT` fail startup safely. The worker
+keeps its one operational listener. This adds a socket inside each existing
+process, sharing its readiness, metrics, telemetry, resources and shutdown owner.
+
+Keep the operational port off public domains and TCP proxies. Public operational
+requests and operational product requests return safe 404 responses; operational
+WebSocket upgrades are rejected. Internal/metrics credentials remain mandatory.
+Public OpenAPI omits every private health, metrics and internal path in this mode.
+Listener separation creates no firewall, TLS certificate or trusted network.
+
+On Railway, set service `PORT` to the operations port, configure
+`deploy.healthcheckPath` as `/health/ready` and set the public domain's explicit
+target port to the chosen `PUBLIC_PORT`. For example, API `PORT=4300`,
+`PUBLIC_PORT=4310`; realtime `PORT=4301`, `PUBLIC_PORT=4311`; worker `PORT=4302`
+without a public domain. The application must bind an address reachable by the
+platform checker/private mesh; a loopback-only listener cannot be assumed to work.
+`REALTIME_API_URL` must address the API's operational port, such as
+`https://<private-api-host>:4300`, or `http://api.railway.internal:4300` only after
+explicitly justifying `REALTIME_ALLOW_PRIVATE_HTTP=true`. Collector policy remains
+separate. Railway documents healthchecks on `PORT`, not a separate
+`RAILWAY_HEALTHCHECK_PORT`; timeout uses `deploy.healthcheckTimeout` or
+`RAILWAY_HEALTHCHECK_TIMEOUT_SEC`. [Healthchecks](https://docs.railway.com/deployments/healthchecks),
+[domain target ports](https://docs.railway.com/networking/domains/working-with-domains#target-ports).
+
+Run `pnpm workspace:regression --split-listeners` for the same service-backed
+browser flows with synthetic signed identity/providers and real isolated services.
+Its unique local Compose override maps product and operations ports separately,
+keeps internal authorization/scrapes/probes on operations ports, and checks public
+404/OpenAPI boundaries before exercising the browser. Default verification mode
+retains its existing behavior. Both remain local evidence: actual domain targets,
+private reachability, TLS, platform probes, private collectors and ticket/header
+privacy in platform edge logs require separate deployed acceptance under #24/#26.
+
 ### Local transport configuration validation
 
 `REALTIME_PUBLIC_URL`, `REALTIME_API_URL` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` are checked as raw authority URLs before any parser can repair them. Whitespace/control characters, backslashes, missing authority separators, empty hosts/ports and any `@`, `?` or `#` delimiter are rejected, including empty userinfo/query/fragment. Do not trim a copied value to conceal a configuration error. Correct the local/server configuration without printing its contents. Invalid realtime transport configuration reports a fixed category; collector configuration reports only its field name.

@@ -369,3 +369,64 @@ test("hung graceful browser close reaches owned kill within its deadline", async
     await owned.remove()
   }
 })
+
+test("split browser CLI preserves strict argument rejection", async () => {
+  for (const args of [
+    ["--split-listeners", "--unknown"],
+    ["--split-listeners", "--split-listeners"],
+  ]) {
+    const result = await run(
+      process.execPath,
+      [
+        fileURLToPath(
+          new URL("../check-workspace-browser.mjs", import.meta.url)
+        ),
+        ...args,
+      ],
+      {
+        env: childEnvironment(),
+        stage: "split-arguments",
+        acceptExitCodes: [1],
+      }
+    )
+    const report = JSON.parse(result.output)
+    assert.equal(report.stage, "arguments")
+    assert.equal(report.cleanup, true)
+  }
+})
+
+test("split browser override owns distinct public/operations ports and default preparation stays unchanged", async () => {
+  const { prepare } = await import("../regression/compose.mjs")
+  for (const splitListeners of [false, true]) {
+    const owned = await prepare({ browser: true, splitListeners })
+    try {
+      assert.equal(Boolean(owned.operationsFile), splitListeners)
+      if (splitListeners) {
+        const text = await readFile(owned.operationsFile, "utf8")
+        assert.ok(text.includes("ports: !override"))
+        assert.ok(text.includes(`127.0.0.1:${owned.ports.api}:4310`))
+        assert.ok(text.includes(`127.0.0.1:${owned.ports.apiOperations}:4300`))
+        assert.ok(text.includes(`127.0.0.1:${owned.ports.realtime}:4311`))
+        assert.ok(
+          text.includes(`127.0.0.1:${owned.ports.realtimeOperations}:4301`)
+        )
+        assert.equal(new Set(Object.values(owned.ports)).size, 8)
+        const calls = []
+        const controller = composeController(owned, [], {
+          execute: async (_command, args) => {
+            calls.push(args)
+            return { output: "" }
+          },
+        })
+        await controller.command(["config", "--quiet"], "split-config")
+        assert.ok(calls[0].includes(owned.operationsFile))
+      } else {
+        assert.equal(owned.ports.apiOperations, undefined)
+        assert.equal(owned.ports.realtimeOperations, undefined)
+      }
+    } finally {
+      await owned.releasePorts()
+      await owned.remove()
+    }
+  }
+})

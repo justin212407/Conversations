@@ -19,6 +19,7 @@ import {
   type RequestCorrelation,
 } from "@conversations/shared"
 import type { FastifyRequest } from "fastify"
+import { configureOperationalListener } from "./listeners.js"
 const requestSpans = new WeakMap<object, DiagnosticSpan>()
 const diagnostics = new WeakMap<object, Diagnostics>()
 export function serviceDiagnostics(app: FastifyInstance): Diagnostics {
@@ -113,6 +114,7 @@ export function createHealthServer(
     requestTimeout: 10000,
     bodyLimit: 64 * 1024,
   })
+  const operations = configureOperationalListener(app, config)
   if (!options.customErrorHandler)
     app.setErrorHandler((error, request, reply) => {
       const code =
@@ -211,16 +213,32 @@ export function createHealthServer(
     return diag.registry.metrics()
   })
   let closing = false
+  let intakeFailed = false
   app.addHook("preClose", async () => {
     closing = true
-    await resources.stopIntake?.()
+    try {
+      await resources.stopIntake?.()
+    } catch {
+      intakeFailed = true
+    } finally {
+      operations.stop()
+    }
   })
   app.addHook("onClose", async () => {
-    try {
-      await resources.close()
-    } finally {
-      await diag.shutdown()
+    let failed = intakeFailed
+    // Join both listeners before releasing dependencies, even if cleanup fails.
+    for (const close of [
+      () => operations.join(),
+      () => resources.close(),
+      () => diag.shutdown(),
+    ]) {
+      try {
+        await close()
+      } catch {
+        failed = true
+      }
     }
+    if (failed) throw new Error("Service cleanup failed")
   })
   // Fastify's default 404 message includes the raw URL independently of the
   // request serializer. A stale ticket-bearing path must remain secret too.

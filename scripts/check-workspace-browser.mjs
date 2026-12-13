@@ -5,8 +5,12 @@ import { prepare } from "./regression/compose.mjs"
 
 export async function main(args = process.argv.slice(2)) {
   let verifier
+  const splitListeners = args.includes("--split-listeners")
+  const verificationArgs = args.filter(
+    (_, index) => index !== args.indexOf("--split-listeners")
+  )
   return runRegression(
-    args,
+    verificationArgs,
     async () => {
       const { assertBrowserEnvironment } =
         await import("./regression/browser.mjs")
@@ -22,7 +26,7 @@ export async function main(args = process.argv.slice(2)) {
       )
         ? 5 * 60 * 1000
         : 25 * 60 * 1000,
-      prepareRun: () => prepare({ browser: true }),
+      prepareRun: () => prepare({ browser: true, splitListeners }),
       beforeStart: (owned, context) =>
         verifier.prepareWorkspaceBrowser(owned, context),
       faults: [

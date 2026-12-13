@@ -16,6 +16,7 @@ const envSchema = z.object({
     .default("development"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65535),
+  PUBLIC_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
@@ -64,6 +65,11 @@ export function loadConfig(
     ]
     throw new Error("Invalid service configuration: " + fields.join(", "))
   }
+  if (
+    parsed.data.PUBLIC_PORT !== undefined &&
+    (service === "worker" || parsed.data.PUBLIC_PORT === parsed.data.PORT)
+  )
+    throw new Error("Invalid service configuration: PUBLIC_PORT")
   if (service !== "realtime" && !parsed.data.DATABASE_URL) {
     throw new Error("Invalid service configuration: DATABASE_URL is required")
   }

@@ -12,6 +12,7 @@ export {
 } from "./health.js"
 export { createResources } from "./resources.js"
 export { startService, reportStartupFailure } from "./start.js"
+export { operationalPath } from "./listeners.js"
 // A bounded, joined native lookup owner, also used by private voice transports.
 export { DiagnosticLookup as BoundedLookup } from "./diagnostic-lookup.js"
 export { loadRealtimeConfig, type RealtimeConfig } from "./realtime-config.js"

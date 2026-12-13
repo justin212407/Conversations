@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify"
 import type { ServiceConfig } from "./config.js"
+import { listenOperational } from "./listeners.js"
 
 export async function startService(
   app: FastifyInstance,
@@ -29,10 +30,18 @@ export async function startService(
   const signal = () => {
     void shutdown()
   }
+  app.addHook("onClose", async () => {
+    process.removeListener("SIGINT", signal)
+    process.removeListener("SIGTERM", signal)
+  })
   process.on("SIGINT", signal)
   process.on("SIGTERM", signal)
   try {
-    await app.listen({ host: config.HOST, port: config.PORT })
+    await app.listen({
+      host: config.HOST,
+      port: config.PUBLIC_PORT ?? config.PORT,
+    })
+    await listenOperational(app, config)
     app.log.info({}, "runtime.started")
   } catch (error) {
     await shutdown()

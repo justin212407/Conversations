@@ -65,6 +65,9 @@ export async function verifyWorkspaceBrowser(
   const { renderer, service, browser: owner } = resources.get(owned)
   const apiUrl = "http://127.0.0.1:" + owned.ports.api
   const rtUrl = "http://127.0.0.1:" + owned.ports.realtime
+  const operationsUrl = (name) =>
+    "http://127.0.0.1:" +
+    (owned.ports[name + "Operations"] ?? owned.ports[name])
   const checks = {}
   const stage = (value) => {
     setStage(value)
@@ -105,13 +108,31 @@ export async function verifyWorkspaceBrowser(
     await until(
       "browser-service-readiness",
       async () =>
-        (
-          await boundedFetch(
-            "http://127.0.0.1:" + owned.ports[name] + "/health/ready"
-          )
-        ).ok,
+        (await boundedFetch(operationsUrl(name) + "/health/ready")).ok,
       { signal, timeoutMs: 90000 }
     )
+  if (owned.operationsFile) {
+    for (const url of [apiUrl, rtUrl])
+      for (const path of [
+        "/health/ready",
+        "/metrics",
+        "/internal/realtime/check",
+      ])
+        assert.equal((await boundedFetch(url + path)).status, 404)
+    const document = await (await boundedFetch(apiUrl + "/openapi.json")).json()
+    assert.deepEqual(Object.keys(document.components.securitySchemes), [
+      "ClerkBearer",
+    ])
+    assert.ok(
+      Object.keys(document.paths).every(
+        (path) =>
+          path !== "/metrics" &&
+          !path.startsWith("/health/") &&
+          !path.startsWith("/internal/")
+      )
+    )
+    checks.splitListeners = true
+  }
   const runtime = await owner.context([service.origin, apiUrl, rtUrl])
   const traceId = randomBytes(16).toString("hex")
   await runtime.context.setExtraHTTPHeaders({
@@ -706,9 +727,12 @@ export async function verifyWorkspaceBrowser(
   await until(
     "browser-old-connection-gauge",
     async () => {
-      const response = await boundedFetch(rtUrl + "/metrics", {
-        headers: { authorization: "Bearer " + owned.credentials.metrics },
-      })
+      const response = await boundedFetch(
+        operationsUrl("realtime") + "/metrics",
+        {
+          headers: { authorization: "Bearer " + owned.credentials.metrics },
+        }
+      )
       assert.equal(response.status, 200)
       return (await response.text())
         .split("\n")
@@ -777,10 +801,9 @@ export async function verifyWorkspaceBrowser(
   )
   let diagnostics = logs.output + logs.errors
   for (const name of ["api", "worker", "realtime"]) {
-    const response = await boundedFetch(
-      "http://127.0.0.1:" + owned.ports[name] + "/metrics",
-      { headers: { authorization: "Bearer " + owned.credentials.metrics } }
-    )
+    const response = await boundedFetch(operationsUrl(name) + "/metrics", {
+      headers: { authorization: "Bearer " + owned.credentials.metrics },
+    })
     assert.equal(response.status, 200)
     diagnostics += await response.text()
   }
