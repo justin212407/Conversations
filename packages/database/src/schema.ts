@@ -41,8 +41,12 @@ export const transportTickets = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     ticketHash: varchar("ticket_hash", { length: 64 }).notNull().unique(),
     purpose: text("purpose").$type<"history" | "audio">().notNull(),
-    accountId: uuid("account_id").notNull(),
-    conversationId: uuid("conversation_id").notNull(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id),
     origin: text("origin").notNull(),
     voiceSessionId: uuid("voice_session_id"),
     ticketExpiresAt: timestamp("ticket_expires_at", {
@@ -56,10 +60,6 @@ export const transportTickets = pgTable(
       .defaultNow(),
   },
   (table) => [
-    foreignKey({
-      columns: [table.conversationId, table.accountId],
-      foreignColumns: [conversations.id, conversations.accountId],
-    }),
     foreignKey({
       columns: [table.voiceSessionId, table.conversationId],
       foreignColumns: [voiceSessions.id, voiceSessions.conversationId],

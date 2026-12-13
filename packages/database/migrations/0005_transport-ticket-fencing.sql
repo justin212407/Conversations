@@ -18,6 +18,7 @@ CREATE TABLE "transport_tickets" (
 	CONSTRAINT "transport_tickets_origin" CHECK (char_length("transport_tickets"."origin") > 0)
 );
 --> statement-breakpoint
-ALTER TABLE "transport_tickets" ADD CONSTRAINT "transport_tickets_conversation_id_account_id_conversations_id_account_id_fk" FOREIGN KEY ("conversation_id","account_id") REFERENCES "public"."conversations"("id","account_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transport_tickets" ADD CONSTRAINT "transport_tickets_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transport_tickets" ADD CONSTRAINT "transport_tickets_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."conversations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "transport_tickets" ADD CONSTRAINT "transport_tickets_voice_session_id_conversation_id_voice_sessions_id_conversation_id_fk" FOREIGN KEY ("voice_session_id","conversation_id") REFERENCES "public"."voice_sessions"("id","conversation_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "transport_tickets_expiry_idx" ON "transport_tickets" USING btree ("expires_at");

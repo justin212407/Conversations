@@ -1,7 +1,17 @@
-import { and, eq, inArray, isNotNull, isNull, lt, gt, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  ne,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  gt,
+  sql,
+} from "drizzle-orm"
 import { withOwnedConversation, type Database } from "./access.js"
 import { InvalidInput, isUuid } from "./errors.js"
-import { transportTickets } from "./schema.js"
+import { conversations, transportTickets } from "./schema.js"
 
 export interface TransportTicket {
   ticketHash: string
@@ -100,12 +110,18 @@ export class TransportTickets {
     const [record] = await this.db
       .select({ id: transportTickets.id })
       .from(transportTickets)
+      .innerJoin(
+        conversations,
+        eq(conversations.id, transportTickets.conversationId)
+      )
       .where(
         and(
           eq(transportTickets.id, connectionId),
           eq(transportTickets.purpose, "history"),
           eq(transportTickets.accountId, scope.accountId),
           eq(transportTickets.conversationId, scope.conversationId),
+          eq(conversations.accountId, scope.accountId),
+          ne(conversations.status, "deleted"),
           eq(transportTickets.origin, scope.origin),
           eq(transportTickets.expiresAt, scope.expiresAt),
           gt(transportTickets.expiresAt, sql`clock_timestamp()`),

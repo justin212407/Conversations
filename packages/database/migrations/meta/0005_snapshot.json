@@ -1,5 +1,5 @@
 {
-  "id": "709c4dcb-c737-4a25-9cb5-8b4ae8edc813",
+  "id": "ec10b060-f738-468d-920d-77b6b9567f77",
   "prevId": "09988e08-932f-443d-9a49-9bb912a0c312",
   "version": "7",
   "dialect": "postgresql",
@@ -987,17 +987,28 @@
         }
       },
       "foreignKeys": {
-        "transport_tickets_conversation_id_account_id_conversations_id_account_id_fk": {
-          "name": "transport_tickets_conversation_id_account_id_conversations_id_account_id_fk",
+        "transport_tickets_account_id_accounts_id_fk": {
+          "name": "transport_tickets_account_id_accounts_id_fk",
           "tableFrom": "transport_tickets",
-          "tableTo": "conversations",
+          "tableTo": "accounts",
           "columnsFrom": [
-            "conversation_id",
             "account_id"
           ],
           "columnsTo": [
-            "id",
-            "account_id"
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "transport_tickets_conversation_id_conversations_id_fk": {
+          "name": "transport_tickets_conversation_id_conversations_id_fk",
+          "tableFrom": "transport_tickets",
+          "tableTo": "conversations",
+          "columnsFrom": [
+            "conversation_id"
+          ],
+          "columnsTo": [
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"

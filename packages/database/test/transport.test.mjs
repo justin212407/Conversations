@@ -216,3 +216,23 @@ test("an unconsumed PostgreSQL-expired ticket fails even when Redis could retain
     null
   )
 })
+
+test("ownership loss invalidates the old ledger scope without rewriting its historical owner", async (t) => {
+  const f = await setup(t)
+  await f.store.transport.issue(f.ticket)
+  const id = await f.store.transport.consume(f.ticket)
+  await f.pool.query("UPDATE conversations SET account_id=$1 WHERE id=$2", [
+    f.other.id,
+    f.conversation.id,
+  ])
+  assert.equal(await f.store.transport.active(id, f.ticket), false)
+  assert.equal(
+    (
+      await f.pool.query(
+        "SELECT account_id FROM transport_tickets WHERE id=$1",
+        [id]
+      )
+    ).rows[0].account_id,
+    f.owner.id
+  )
+})
