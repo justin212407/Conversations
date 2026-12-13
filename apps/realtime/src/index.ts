@@ -12,38 +12,55 @@ import { createGateway } from "./gateway.js"
 async function main() {
   const config = loadConfig("realtime")
   const diagnostics = new Diagnostics(config)
-  const realtimeConfig = loadRealtimeConfig()
-  const resources = createResources(config)
-  const app = createHealthServer(
-    config,
-    {
-      ...resources,
-      dependencies: [
-        ...resources.dependencies,
-        {
-          name: "gateway",
-          check: async () => {
-            await gateway.check()
+  let resources: ReturnType<typeof createResources> | undefined
+  let gateway: ReturnType<typeof createGateway> | undefined
+  let handedToServer = false
+  try {
+    const realtimeConfig = loadRealtimeConfig()
+    resources = createResources(config)
+    const ownedResources = resources
+    const app = createHealthServer(
+      config,
+      {
+        ...ownedResources,
+        dependencies: [
+          ...ownedResources.dependencies,
+          {
+            name: "gateway",
+            check: async () => {
+              await gateway!.check()
+            },
           },
+        ],
+        async stopIntake() {
+          gateway?.stop()
         },
-      ],
-      async stopIntake() {
-        gateway.stop()
+        async close() {
+          await gateway?.close()
+          await ownedResources.close()
+        },
       },
-      async close() {
-        await gateway.close()
-        await resources.close()
-      },
-    },
-    undefined,
-    diagnostics
-  )
-  const gateway = createGateway({
-    server: app.server,
-    redisUrl: config.REDIS_URL,
-    config: realtimeConfig,
-    diagnostics,
-  })
-  await startService(app, config)
+      undefined,
+      diagnostics
+    )
+    gateway = createGateway({
+      server: app.server,
+      redisUrl: config.REDIS_URL,
+      config: realtimeConfig,
+      diagnostics,
+    })
+    handedToServer = true
+    await startService(app, config)
+  } catch (error) {
+    if (!handedToServer) {
+      gateway?.stop()
+      await Promise.allSettled([
+        gateway?.close(),
+        resources?.close(),
+        diagnostics.shutdown(),
+      ])
+    }
+    throw error
+  }
 }
 main().catch(reportStartupFailure)

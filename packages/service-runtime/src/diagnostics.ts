@@ -16,7 +16,16 @@ import {
   TraceIdRatioBasedSampler,
   type SpanExporter,
 } from "@opentelemetry/sdk-trace"
-import { createDiagnosticTransport } from "./diagnostic-transport.js"
+import {
+  createDiagnosticTransport,
+  createSharedLookup,
+  type SharedLookup,
+} from "./diagnostic-transport.js"
+import {
+  ClosedMetricsProjector,
+  PeriodicMetricsExporter,
+} from "./diagnostic-metrics.js"
+import { DiagnosticLookup, lookupFailure } from "./diagnostic-lookup.js"
 import { Counter, Gauge, Histogram, Registry } from "@prometheus-io/client"
 import { pino, type Logger } from "pino"
 import {
@@ -24,7 +33,7 @@ import {
   type RequestCorrelation,
   type DomainEvent,
 } from "@conversations/shared"
-import type { ServiceConfig } from "./config.js"
+import { resolveDiagnosticAuthorization, type ServiceConfig } from "./config.js"
 
 const stages = [
   "http",
@@ -289,6 +298,13 @@ export function metricsAuthorized(
   const hash = (value: string) => createHash("sha256").update(value).digest()
   return timingSafeEqual(hash(header), hash("Bearer " + token))
 }
+const operationDurationBuckets = [0.01, 0.05, 0.25, 1, 5, 15, 60, 120] as const
+const httpDurationBuckets = [0.005, 0.025, 0.1, 0.5, 2, 10] as const
+const allowedStages = new Set<string>(stages)
+const allowedFailures = new Set<string>(failures)
+const allowedRoutes = new Set<string>([...routes, "unmatched"])
+const allowedMethods = new Set<string>([...methods, "OTHER"])
+
 export class Diagnostics {
   readonly registry = new Registry()
   readonly logger: FastifyBaseLogger
@@ -303,14 +319,24 @@ export class Diagnostics {
   private readonly httpDuration
   private readonly sockets
   private closing: Promise<void> | undefined
-  private readonly transport:
+  private readonly sharedLookup: SharedLookup | undefined
+  private readonly traceTransport:
     | ReturnType<typeof createDiagnosticTransport>
     | undefined
+  private readonly metricsTransport:
+    | ReturnType<typeof createDiagnosticTransport>
+    | undefined
+  private readonly metricsExporter: PeriodicMetricsExporter | undefined
   constructor(
     readonly config: ServiceConfig,
     options: {
       stream?: { write: (message: string) => void }
       exporter?: SpanExporter
+      metricsSender?: (payload: Uint8Array) => Promise<boolean>
+      metricsIntervalMs?: number
+      metricsMaxBytes?: number
+      metricsMaxDataPoints?: number
+      lookup?: DiagnosticLookup
     } = {}
   ) {
     this.logger = createSafeLogger(config, options.stream)
@@ -326,7 +352,7 @@ export class Diagnostics {
       name: "conversations_operation_duration_seconds",
       help: "Service stage duration",
       labelNames: ["stage", "outcome"],
-      buckets: [0.01, 0.05, 0.25, 1, 5, 15, 60, 120],
+      buckets: [...operationDurationBuckets],
       registers: [this.registry],
     })
     this.httpRequests = new Counter({
@@ -339,7 +365,7 @@ export class Diagnostics {
       name: "conversations_http_request_duration_seconds",
       help: "HTTP request duration",
       labelNames: ["route", "method", "status_class"],
-      buckets: [0.005, 0.025, 0.1, 0.5, 2, 10],
+      buckets: [...httpDurationBuckets],
       registers: [this.registry],
     })
     this.sockets = new Gauge({
@@ -348,35 +374,109 @@ export class Diagnostics {
       registers: [this.registry],
     })
     this.sockets.set(0)
-    this.transport =
-      !options.exporter && config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
-        ? createDiagnosticTransport(config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT)
-        : undefined
-    const exporter = options.exporter ?? this.transport?.exporter
-    this.provider = new TracerProvider({
-      resource: resourceFromAttributes({
-        "service.name": "conversations-" + config.service,
-      }),
-      sampler: new TraceIdRatioBasedSampler(config.TRACE_SAMPLE_RATIO),
-      spanLimits: {
-        attributeCountLimit: 24,
-        attributeValueLengthLimit: 160,
-        eventCountLimit: 0,
-        linkCountLimit: 0,
-      },
-      spanProcessors: exporter
-        ? [
-            new BatchSpanProcessor({
-              exporter,
-              maxQueueSize: 256,
-              maxExportBatchSize: 64,
-              scheduledDelayMillis: 250,
-              exportTimeoutMillis: 800,
-            }),
-          ]
-        : [],
+
+    const resource = resourceFromAttributes({
+      "service.name": "conversations-" + config.service,
     })
-    this.tracer = this.provider.getTracer("conversations-services", "1")
+    const needTraceTransport = Boolean(
+      !options.exporter && config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+    )
+    const needMetricsTransport = Boolean(
+      !options.metricsSender && config.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+    )
+
+    try {
+      if (needTraceTransport || needMetricsTransport)
+        this.sharedLookup = createSharedLookup(options.lookup)
+
+      if (needTraceTransport) {
+        this.traceTransport = createDiagnosticTransport(
+          config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT!,
+          {
+            signal: "TRACES",
+            authorization: resolveDiagnosticAuthorization(config, "TRACES"),
+            lookup: this.sharedLookup,
+            ownsLookup: false,
+          }
+        )
+      }
+      if (needMetricsTransport) {
+        this.metricsTransport = createDiagnosticTransport(
+          config.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT!,
+          {
+            signal: "METRICS",
+            authorization: resolveDiagnosticAuthorization(config, "METRICS"),
+            lookup: this.sharedLookup,
+            ownsLookup: false,
+          }
+        )
+      }
+
+      const exporter = options.exporter ?? this.traceTransport?.exporter
+      this.provider = new TracerProvider({
+        resource,
+        sampler: new TraceIdRatioBasedSampler(config.TRACE_SAMPLE_RATIO),
+        spanLimits: {
+          attributeCountLimit: 24,
+          attributeValueLengthLimit: 160,
+          eventCountLimit: 0,
+          linkCountLimit: 0,
+        },
+        spanProcessors: exporter
+          ? [
+              new BatchSpanProcessor({
+                exporter,
+                maxQueueSize: 256,
+                maxExportBatchSize: 64,
+                scheduledDelayMillis: 250,
+                exportTimeoutMillis: 800,
+              }),
+            ]
+          : [],
+      })
+      this.tracer = this.provider.getTracer("conversations-services", "1")
+
+      const metricsSend = options.metricsSender ?? this.metricsTransport?.send
+      if (metricsSend) {
+        const projector = new ClosedMetricsProjector(
+          resource,
+          {
+            service: config.service,
+            stages: allowedStages,
+            failures: allowedFailures,
+            routes: allowedRoutes,
+            methods: allowedMethods,
+            operationDurationBuckets,
+            httpDurationBuckets,
+          },
+          {
+            operations: this.operations,
+            duration: this.duration,
+            httpRequests: this.httpRequests,
+            httpDuration: this.httpDuration,
+            sockets: this.sockets,
+          }
+        )
+        const intervalMs =
+          options.metricsIntervalMs ??
+          config.OTEL_EXPORTER_OTLP_METRICS_INTERVAL_SECONDS * 1000
+        this.metricsExporter = new PeriodicMetricsExporter(
+          projector,
+          metricsSend,
+          intervalMs,
+          {
+            maxBytes: options.metricsMaxBytes,
+            maxDataPoints: options.metricsMaxDataPoints,
+          }
+        )
+      }
+    } catch (error) {
+      this.metricsExporter?.stopTimer()
+      void this.traceTransport?.close().catch(() => {})
+      void this.metricsTransport?.close().catch(() => {})
+      void this.sharedLookup?.close().catch(() => {})
+      throw error
+    }
   }
   start(
     stage: DiagnosticStage,
@@ -536,10 +636,15 @@ export class Diagnostics {
   shutdown(): Promise<void> {
     return (this.closing ??= (async () => {
       this.active.disable()
+      this.metricsExporter?.stopTimer()
       let timer: NodeJS.Timeout | undefined
+      let cleanupFailed = false
       try {
         await Promise.race([
-          this.provider.shutdown().catch(() => {}),
+          Promise.allSettled([
+            this.provider.shutdown(),
+            this.metricsExporter?.shutdown(),
+          ]),
           new Promise<void>((resolve) => {
             timer = setTimeout(
               resolve,
@@ -549,8 +654,15 @@ export class Diagnostics {
         ])
       } finally {
         clearTimeout(timer)
-        await this.transport?.close()
+        const closers = await Promise.allSettled([
+          this.traceTransport?.close(),
+          this.metricsTransport?.close(),
+          this.sharedLookup?.close(),
+        ])
+        if (closers.some((result) => result.status === "rejected"))
+          cleanupFailed = true
       }
+      if (cleanupFailed) throw lookupFailure()
     })())
   }
 }
