@@ -6,6 +6,8 @@ The signed-in root redirects to `/conversations`. `/conversations` shows the per
 
 The browser obtains an internal account through authenticated `GET /v1/me`; account IDs never select another owner. Account/session changes stop the old connection and clear its visible state before loading another account. Missing, deleted and inaccessible conversations share an unavailable state with a way back to the list. No fixture or development flag bypasses production Clerk/API verification.
 
+The optional [provider-domain authentication transport](../behaviors/clerk-provider-domain.md) preserves this route/session policy while allowing the Clerk SDK to serve its same-origin production proxy.
+
 ## Session orchestration boundary
 
 The production Clerk/Next adapter supplies identity, a refreshable getToken callback, navigation and actual environment configuration to one shared client session/context boundary. That boundary owns the identity-keyed token source, token callback refresh, store/client creation after strict API-origin validation, store start/stop lifecycle and context subscription. Refreshing a token for the same user preserves the store, draft and unresolved request identity. Replacing identity stops the previous connection, clears visible account/conversation/draft/admission state and fences late callbacks before another owner is displayed. API-origin validation retains its existing development/test/production rules; no test flag changes production authorization or origin policy.
