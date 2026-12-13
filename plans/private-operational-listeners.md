@@ -1,11 +1,12 @@
 ---
-status: in-progress
+status: done
 depends: [redis-snapshot-fencing]
 specs:
   - specs/behaviors/operational-listeners.md
   - specs/behaviors/observability.md
   - specs/behaviors/service-foundation.md
 issues: [66, 24, 26]
+pr: 67
 ---
 
 # Plan: Separate public and private operational listeners
@@ -52,7 +53,7 @@ selects/provisions hosts nor accepts managed TLS or actual network isolation.
       registry semantics pass without duplicate resources or telemetry owners.
 - [x] Startup failure on either port and bounded shutdown join all owned sockets,
       listeners, handlers and resources exactly once, with truthful failure.
-- [ ] Relevant service/voice/text/privacy/browser regressions pass; docs clearly
+- [x] Relevant service/voice/text/privacy/browser regressions pass; docs clearly
       distinguish local boundaries from actual platform isolation/TLS evidence.
 - [ ] Embedded current media, final independent and separate free-model reviews,
       required hosted checks and normal exact-head merge are recorded.
@@ -73,18 +74,22 @@ Current primary Railway docs support healthchecks on `PORT` and separate public
 domain target ports; Free has no Edge Rules allowance. Research PR #63 is still
 conditional. Existing Convex data and owner databases remain untouched.
 
+Functional `284f13a` passes 392 native service tests and the actual Linux harness,
+TLS/listener, default/split browser, lifecycle and three-control shutdown gates.
+Hosted run `49136592460` passes all three required jobs. Both independent axes and the
+actual separate free Glyph review approve that functional source. Current screenshots
+and a silent split-mode full-flow recording are embedded in PR #67; remote assets
+match and 50 temporary media/frame files were removed. See the
+[verification receipt](../docs/operational-listener-verification.md) for exact
+scope, inherited tooling failures and external acceptance limits.
+
+The final publication checkbox deliberately remains unchecked in this frozen
+pre-merge receipt: final closeout-head review/CI and normal exact-head merge cannot
+be preclaimed. They are mandatory external gates recorded in PR #67/issue #66 before
+closure; no dependent implementation starts before the actual merge.
+
 ## Follow-ups
 
-Implementation checkpoint: optional split sockets share the pinned Fastify
-`routing` API and server-owned request identity, with one readiness/registry/
-resource/telemetry owner. Real TCP tests cover both bind collisions, signed
-REST/history/voice, wrong-listener tickets, metrics and internal bearer guards,
-inflight drain, cleanup failures and actual SIGTERM deadlines on either listener.
-The service suites passed locally; native macOS process-group/browser gates are
-explicitly unsupported by their existing Linux `/proc` precondition. Final Linux
-gate evidence remains pending. The optional browser `--split-listeners` mode is
-also required by the frontend workflow alongside the unchanged default gate.
-No provider, account, TLS or cloud isolation acceptance is claimed here.
-
-Tracked as #66 local listener feature and #24/#26 actual deployment acceptance;
-#64 retains selected managed-Valkey compatibility/recovery checks.
+Tracked as #66 final publication/merge receipt, #24/#26 actual deployment
+acceptance and #64 managed-service compatibility/recovery policy. None is
+silently counted as production acceptance by this completed local feature.
