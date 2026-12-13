@@ -12,38 +12,58 @@ import { createGateway } from "./gateway.js"
 async function main() {
   const config = loadConfig("realtime")
   const diagnostics = new Diagnostics(config)
-  const realtimeConfig = loadRealtimeConfig()
-  const resources = createResources(config)
-  const app = createHealthServer(
-    config,
-    {
-      ...resources,
-      dependencies: [
-        ...resources.dependencies,
-        {
-          name: "gateway",
-          check: async () => {
-            await gateway.check()
+  let resources: ReturnType<typeof createResources> | undefined
+  let gateway: ReturnType<typeof createGateway> | undefined
+  let app: ReturnType<typeof createHealthServer> | undefined
+  let handedToServer = false
+  try {
+    const realtimeConfig = loadRealtimeConfig()
+    resources = createResources(config)
+    const ownedResources = resources
+    app = createHealthServer(
+      config,
+      {
+        ...ownedResources,
+        dependencies: [
+          ...ownedResources.dependencies,
+          {
+            name: "gateway",
+            check: async () => {
+              await gateway!.check()
+            },
           },
+        ],
+        async stopIntake() {
+          gateway?.stop()
         },
-      ],
-      async stopIntake() {
-        gateway.stop()
+        async close() {
+          await gateway?.close()
+          await ownedResources.close()
+        },
       },
-      async close() {
-        await gateway.close()
-        await resources.close()
-      },
-    },
-    undefined,
-    diagnostics
-  )
-  const gateway = createGateway({
-    server: app.server,
-    redisUrl: config.REDIS_URL,
-    config: realtimeConfig,
-    diagnostics,
-  })
-  await startService(app, config)
+      undefined,
+      diagnostics
+    )
+    gateway = createGateway({
+      server: app.server,
+      redisUrl: config.REDIS_URL,
+      config: realtimeConfig,
+      diagnostics,
+    })
+    handedToServer = true
+    await startService(app, config)
+  } catch (error) {
+    if (!handedToServer) {
+      if (app) {
+        await app.close().catch(() => {})
+      } else {
+        gateway?.stop()
+        await gateway?.close().catch(() => {})
+        await resources?.close().catch(() => {})
+      }
+    }
+    await diagnostics.shutdown({ flush: false }).catch(() => {})
+    throw error
+  }
 }
 main().catch(reportStartupFailure)

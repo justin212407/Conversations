@@ -122,6 +122,21 @@ retains its existing behavior. Both remain local evidence: actual domain targets
 private reachability, TLS, platform probes, private collectors and ticket/header
 privacy in platform edge logs require separate deployed acceptance under #24/#26.
 
+### Optional authenticated outbound diagnostics
+
+Services support optional explicit server-only OTLP authentication and outbound closed metrics export without exposing private `/metrics` or adding a fourth backend service.
+Outbound metrics export defaults off while `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` is empty.
+When configured, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` enforces the same raw authority URL and production HTTPS rules as `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, and `OTEL_EXPORTER_OTLP_METRICS_INTERVAL_SECONDS` defaults to `30` within `1-300` seconds.
+Explicit `OBSERVABILITY_OTLP_AUTHORIZATION` (or signal-specific `OBSERVABILITY_OTLP_TRACES_AUTHORIZATION` and `OBSERVABILITY_OTLP_METRICS_AUTHORIZATION`) accepts only bounded printable ASCII `Basic` or `Bearer` values up to 2048 characters, requires a configured target endpoint, and enforces matching endpoint origins whenever one credential is shared across signals.
+Ambient `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, and `OTEL_EXPORTER_OTLP_METRICS_HEADERS` are never inherited or sent.
+Parent-owned HTTP/HTTPS requests never follow 3xx redirects, discard receiver response bodies immediately, preserve signal-specific `OTEL_EXPORTER_OTLP_TRACES_*` and `OTEL_EXPORTER_OTLP_METRICS_*` TLS files over generic `OTEL_EXPORTER_OTLP_*` files, and share one bounded `DiagnosticLookup` owner whose child environment never receives diagnostic credentials.
+
+Outbound OTLP metrics project only the five owned application families directly from the service's own Prometheus instruments (`conversations_operations_total`, `conversations_operation_duration_seconds`, `conversations_http_requests_total`, `conversations_http_request_duration_seconds`, and `conversations_active_connections`) using closed allowlisted labels, cumulative temporality, exact per-bucket histogram counts in seconds, and process start/reset identity.
+Arbitrary registry additions cannot escape, private `/metrics` behavior is unchanged, and each snapshot is bounded to 256 KiB, 2000 data points, at most one in-flight export, and at most one replaceable pending snapshot.
+Collector authentication, quota, redirect, network, or DNS failures degrade diagnostics only and never alter readiness, durable writes, or provider execution.
+Startup failures after diagnostics construction clean up owned timers and transports promptly.
+Local synthetic receiver verification does not establish cloud OTLP entitlements, hosted PromQL translation, retention, or deployed ingestion; those remain separate `#24`/`#26` acceptance receipts.
+
 ### Local transport configuration validation
 
 `REALTIME_PUBLIC_URL`, `REALTIME_API_URL` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` are checked as raw authority URLs before any parser can repair them. Whitespace/control characters, backslashes, missing authority separators, empty hosts/ports and any `@`, `?` or `#` delimiter are rejected, including empty userinfo/query/fragment. Do not trim a copied value to conceal a configuration error. Correct the local/server configuration without printing its contents. Invalid realtime transport configuration reports a fixed category; collector configuration reports only its field name.

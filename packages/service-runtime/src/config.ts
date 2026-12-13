@@ -10,6 +10,10 @@ const address = (protocols: string[]) =>
       const url = new URL(value)
       return protocols.includes(url.protocol) && !!url.hostname
     }, "must use a supported connection protocol")
+const optionalNonEmpty = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.string().optional()
+)
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -27,11 +31,20 @@ const envSchema = z.object({
       .regex(/^[A-Za-z0-9_-]{43,256}$/)
       .optional()
   ),
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: z.preprocess(
-    (value) => (value === "" ? undefined : value),
-    // Keep raw syntax intact for parseTransportUrl below; .url() may repair it.
-    z.string().optional()
+  // Keep raw syntax intact for parseTransportUrl below; .url() may repair it.
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: optionalNonEmpty,
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: optionalNonEmpty,
+  OTEL_EXPORTER_OTLP_METRICS_INTERVAL_SECONDS: z.preprocess(
+    (value) => (value === "" || value === undefined ? "30" : value),
+    z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(300))
   ),
+  OBSERVABILITY_OTLP_AUTHORIZATION: optionalNonEmpty,
+  OBSERVABILITY_OTLP_TRACES_AUTHORIZATION: optionalNonEmpty,
+  OBSERVABILITY_OTLP_METRICS_AUTHORIZATION: optionalNonEmpty,
   TRACE_SAMPLE_RATIO: z.coerce.number().min(0).max(1).default(0.1),
   OBSERVABILITY_ALLOW_PRIVATE_HTTP: z.enum(["true", "false"]).default("false"),
   REDIS_URL: address(["redis:", "rediss:"]).refine((value) => {
@@ -48,6 +61,51 @@ const envSchema = z.object({
     .default(10000),
 })
 export type ServiceConfig = z.infer<typeof envSchema> & { service: ServiceName }
+
+function validDiagnosticAuthorization(value: string): boolean {
+  return (
+    value.length <= 2048 &&
+    /^(?:Basic [A-Za-z0-9+/]+={0,2}|Bearer [A-Za-z0-9._~+/-]+=*)$/.test(value)
+  )
+}
+
+function validateCollectorEndpoint(
+  raw: string | undefined,
+  data: z.infer<typeof envSchema>,
+  field:
+    | "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
+    | "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
+): URL | undefined {
+  if (!raw) return undefined
+  const url = parseTransportUrl(raw)
+  if (
+    !url ||
+    !["http:", "https:"].includes(url.protocol) ||
+    (data.NODE_ENV === "production" &&
+      url.protocol !== "https:" &&
+      data.OBSERVABILITY_ALLOW_PRIVATE_HTTP !== "true")
+  )
+    throw new Error("Invalid service configuration: " + field)
+  return url
+}
+
+export function resolveDiagnosticAuthorization(
+  config: ServiceConfig,
+  signal: "TRACES" | "METRICS"
+): string | undefined {
+  if (signal === "TRACES") {
+    if (!config.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) return undefined
+    return (
+      config.OBSERVABILITY_OTLP_TRACES_AUTHORIZATION ??
+      config.OBSERVABILITY_OTLP_AUTHORIZATION
+    )
+  }
+  if (!config.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) return undefined
+  return (
+    config.OBSERVABILITY_OTLP_METRICS_AUTHORIZATION ??
+    config.OBSERVABILITY_OTLP_AUTHORIZATION
+  )
+}
 
 export function loadConfig(
   service: ServiceName,
@@ -73,19 +131,51 @@ export function loadConfig(
   if (service !== "realtime" && !parsed.data.DATABASE_URL) {
     throw new Error("Invalid service configuration: DATABASE_URL is required")
   }
-  if (parsed.data.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) {
-    const url = parseTransportUrl(
-      parsed.data.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+  const tracesUrl = validateCollectorEndpoint(
+    parsed.data.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
+    parsed.data,
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
+  )
+  const metricsUrl = validateCollectorEndpoint(
+    parsed.data.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,
+    parsed.data,
+    "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
+  )
+  for (const field of [
+    "OBSERVABILITY_OTLP_AUTHORIZATION",
+    "OBSERVABILITY_OTLP_TRACES_AUTHORIZATION",
+    "OBSERVABILITY_OTLP_METRICS_AUTHORIZATION",
+  ] as const) {
+    const value = parsed.data[field]
+    if (value !== undefined && !validDiagnosticAuthorization(value))
+      throw new Error("Invalid service configuration: " + field)
+  }
+  if (parsed.data.OBSERVABILITY_OTLP_TRACES_AUTHORIZATION && !tracesUrl)
+    throw new Error(
+      "Invalid service configuration: OBSERVABILITY_OTLP_TRACES_AUTHORIZATION"
     )
+  if (parsed.data.OBSERVABILITY_OTLP_METRICS_AUTHORIZATION && !metricsUrl)
+    throw new Error(
+      "Invalid service configuration: OBSERVABILITY_OTLP_METRICS_AUTHORIZATION"
+    )
+  if (parsed.data.OBSERVABILITY_OTLP_AUTHORIZATION) {
+    const sharedByTraces = Boolean(
+      tracesUrl && !parsed.data.OBSERVABILITY_OTLP_TRACES_AUTHORIZATION
+    )
+    const sharedByMetrics = Boolean(
+      metricsUrl && !parsed.data.OBSERVABILITY_OTLP_METRICS_AUTHORIZATION
+    )
+    if (!sharedByTraces && !sharedByMetrics)
+      throw new Error(
+        "Invalid service configuration: OBSERVABILITY_OTLP_AUTHORIZATION"
+      )
     if (
-      !url ||
-      !["http:", "https:"].includes(url.protocol) ||
-      (parsed.data.NODE_ENV === "production" &&
-        url.protocol !== "https:" &&
-        parsed.data.OBSERVABILITY_ALLOW_PRIVATE_HTTP !== "true")
+      sharedByTraces &&
+      sharedByMetrics &&
+      tracesUrl!.origin !== metricsUrl!.origin
     )
       throw new Error(
-        "Invalid service configuration: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
+        "Invalid service configuration: OBSERVABILITY_OTLP_AUTHORIZATION"
       )
   }
   return { ...parsed.data, service }
