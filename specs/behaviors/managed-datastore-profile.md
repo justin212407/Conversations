@@ -7,13 +7,13 @@ Private Railway internal realtime-to-API transport remains separate from managed
 ## PostgreSQL no-volume CA delivery and strict TLS
 
 Both application PostgreSQL clients (API and worker) and the explicit migration entrypoint (`migrate-cli`) accept an optional server-only `DATABASE_CA_CERT` configuration variable carrying one or more PEM-encoded trusted CA certificates (literal newlines or escaped `\n` sequences, up to 64 KiB).
-Realtime never receives `DATABASE_URL` or `DATABASE_CA_CERT`.
+Production deployments never inject `DATABASE_URL` or `DATABASE_CA_CERT` into realtime, and `loadConfig("realtime", env)` explicitly strips/omits both fields from realtime `ServiceConfig` (preserving shared local `.env` files while guaranteeing realtime never parses CA bytes or creates a PostgreSQL pool).
 
 When `DATABASE_CA_CERT` is absent or empty, existing `DATABASE_URL` parsing (including local development and mounted `sslrootcert` paths) remains unchanged.
 When `DATABASE_CA_CERT` is configured:
 
 - Every certificate block in `DATABASE_CA_CERT` must parse cleanly as a valid X.509 PEM certificate; whitespace-only, malformed, oversized, or non-PEM values fail startup closed with field-name-only errors (`DATABASE_CA_CERT`) and never echo credentials or certificate bytes.
-- `DATABASE_URL` must use `postgres:` or `postgresql:` and must not specify an insecure TLS downgrade (`sslmode` of `disable`, `allow`, `prefer`, or `no-verify`, or `ssl` of `false`, `0`, or `no-verify`) or a conflicting `sslrootcert` file parameter.
+- `DATABASE_URL` must use `postgres:` or `postgresql:` and satisfy a strict case-insensitive TLS parameter allowlist: `sslmode` (if present, at most once) must be `require` or `verify-full` (rejecting `disable`, `allow`, `prefer`, `verify-ca`, `no-verify`, unknown, or duplicate values); `ssl` (if present, at most once) must be `true` or `1` (rejecting `false`, `0`, `no-verify`, unknown, or duplicate values); and any `sslrootcert` parameter (case-insensitive) is rejected.
 - Pool options must pass parsed connection fields and an explicit TLS object `{ ca, rejectUnauthorized: true }` (with SNI `servername` for DNS hostnames) rather than forwarding `connectionString` alongside `ssl`, because `pg`'s connection parser otherwise overwrites `ssl` and drops `ca`.
 - Certificate chain verification and server hostname verification (`verify-full` semantics) are mandatory; `rejectUnauthorized: false` is forbidden.
 
@@ -23,7 +23,8 @@ An authenticated public managed-TLS datastore deployment must satisfy and record
 
 - **PostgreSQL transport and privilege boundary:** Strict CA and hostname verification (`verify-full` via `DATABASE_CA_CERT` or mounted CA), dedicated empty application database, distinct least-privilege runtime role versus explicit migration role, documented credential rotation, and connection budgeting within the provider limit (`API 5 + Worker 5 + Migrator 1 = 11` against a 20-connection ceiling, preserving sequential rollout and admin headroom).
 - **Valkey/Redis transport and capacity boundary:** Strict `rediss://` TLS using verified certificate roots and hostname checks, authentication required, `noeviction` eviction policy, and recorded memory limit (observed Aiven Free Valkey 9.1.5: `311,427,072`-byte `maxmemory`, `CONFIG GET` denied by managed ACL, Lua and BullMQ 6.5 compatibility verified).
-- **Persisted grants and backup exposure:** PostgreSQL `transport_tickets` stores SHA-256 digests and immutable scope/consumption/release state only (no raw tickets, Clerk JWTs, or transcripts). Valkey backups may include short-lived ephemeral delivery/grant entries; record provider encryption and account access controls, and explicitly record absent Free-tier controls (such as no VPC peering, no IP allowlist/private networking, no customer-managed KMS, and no provider SLA) as open limitations rather than claiming them satisfied.
+- **Persisted grants and backup exposure:** PostgreSQL `transport_tickets` stores SHA-256 digests and immutable scope/consumption/release state only (no raw tickets, Clerk JWTs, or transcripts).
+  Valkey backups may include short-lived ephemeral delivery/grant entries; record provider encryption and account access controls, and explicitly record absent Free-tier controls (such as no VPC peering, no IP allowlist/private networking, no customer-managed KMS, and no provider SLA) as open limitations rather than claiming them satisfied.
 - **Separate internal service boundary:** Adopting authenticated public managed-TLS datastores does not permit public exposure of `/internal/realtime/*`, `/health/*`, or `/metrics`, and does not relax `REALTIME_ALLOW_PRIVATE_HTTP` or `OBSERVABILITY_ALLOW_PRIVATE_HTTP`.
 
 ## Explicit loss, rollback, and fail-closed semantics
