@@ -54,6 +54,8 @@ An opt-in local Compose profile provides a trace collector/viewer and Prometheus
 
 A reproducible isolated verification uses real HTTP, durable storage, Redis/queue and socket delivery with a synthetic failing provider. It demonstrates the same conversation/request/operation correlation across request, publication, worker/provider, finalized failure and event delivery, plus safe metrics and collector ingestion where enabled. Secret/transcript canaries must be absent from captured logs, exported spans and metric text. The verification cleans up only its unique resources. Live credentials are unnecessary; deployed diagnostics remain separate evidence.
 
+Optional [authenticated outbound diagnostics](authenticated-diagnostics.md) preserve private metrics and the existing closed telemetry contract when an external receiver is used. Source configuration does not prove deployed receiver entitlement or ingestion.
+
 ## Security configuration
 
 Deployments may separate public application traffic from private operational
