@@ -38,6 +38,8 @@ Railway publishes no-card Free. **Owner sign-in now succeeds in normal Brave:** 
 
 ## PostgreSQL fit before polling changes
 
+**Actual Aiven access:** normal-Brave Google signup succeeds with name/profile/email only; no card, organization access or service was supplied/created. The welcome form recommends PostgreSQL `free-1-1gb` (1 CPU/1 GB RAM/1 GB disk), showing $0/month after trial alongside $50 introductory credits and generic trial shutdown text. This verifies account access and the offered free SKU, not non-expiring service activation, connectivity or its recovery behavior. Resolve that UI/entitlement distinction before provisioning.
+
 Aiven supplies standard PostgreSQL; validate actual migrations and session advisory locks on its direct connection. Current [pool limits](../packages/service-runtime/src/resources.ts) and [migrator](../packages/database/src/migrate-cli.ts) total 5+5+1=11 connections, below 20; reserve rollout/admin headroom. Its free offer is for small projects, not high-traffic production/SLA use, and inactive services can power off. [Offer](https://aiven.io/free-postgresql-database)
 
 Aiven’s [Node guidance](https://aiven.io/docs/products/postgresql/howto/connect-node) requires trusted CA verification. Both existing entrypoints accept `DATABASE_URL`; locked pg-connection-string 2.14.1 supports `sslmode=verify-full&sslrootcert=<mounted-CA-path>`. This can be **configuration-only**, subject to mounted-file and real certificate/hostname-failure tests. Do not use `rejectUnauthorized:false`. [Driver SSL](https://node-postgres.com/features/ssl), [parser source](https://github.com/brianc/node-postgres/blob/master/packages/pg-connection-string/index.js)
