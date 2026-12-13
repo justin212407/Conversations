@@ -65,3 +65,21 @@ the server-secret canary. Its compiled middleware manifest contains the explicit
 proxy entry, matches the Clerk JavaScript asset and rejects the similar-prefix
 asset. The build-generated next-env declaration change is restored; no owner keys
 are loaded. These checks are source readiness, not live identity proof.
+
+## Publication and evidence scope
+
+[PR #69](https://github.com/justin212407/Conversations/pull/69) includes a new
+actual provider-domain setup screenshot, still Unverified and without key
+material. Its referenced unchanged workspace image and silent full product-flow
+recording come from PR #67 at `284f13a`, using synthetic identity/provider/audio and
+actual UI/services/storage. Those reference assets do not exercise this matcher
+or prove production Clerk authentication. GitHub rendering and new image bytes
+were verified before its one temporary file was removed.
+
+Functional source `cd2e88b` passes the checks above. Documentation-corrected `a4c0b96`
+passes independent Spec/Standards and separate actual free Command Code Glyph
+review (18845 ms, matching model/end_turn/no tools). A final closeout commit still
+needs its own exact-head reviews, required hosted checks and normal merge before
+dependent code; those operations are not preclaimed by this receipt. Actual
+Vercel configuration, proxy verification, personal sign-in and full release
+acceptance remain #26/#24.

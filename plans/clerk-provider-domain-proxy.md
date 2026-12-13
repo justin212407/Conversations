@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [workspace, private-operational-listeners]
 specs:
   - specs/behaviors/clerk-provider-domain.md
   - specs/screens/workspace.md
 issues: [68, 26, 24]
+pr: 69
 ---
 
 # Plan: Match the Clerk proxy on a free provider domain
@@ -75,6 +76,16 @@ suite 47/47, lint/typecheck and synthetic production build pass; 37 static asset
 contain no server-secret canary and the compiled proxy matcher enforces the exact
 boundary. No owner credentials, network request or real production sign-in is
 needed for those tests. Publication and exact-head gates remain pending.
+
+PR #69 embeds a new actual Clerk domain-setup screenshot with Unverified status
+and no key material, plus explicitly labelled unchanged workspace image/silent
+flow references from PR #67. GitHub renders the assets, the new image bytes match
+and its temporary file is removed. Both independent axes and separate actual
+free Glyph approve documentation-corrected `a4c0b96` (18845 ms, no tools); runtime
+remains `cd2e88b`. Final closeout-head reviews, hosted checks and normal exact-head
+merge remain mandatory external publication gates; the last checkbox stays
+unverified in this frozen pre-merge receipt, with actual completion recorded in
+PR #69/issue #68. Nothing here claims actual production proxy verification.
 
 ## Follow-ups
 
