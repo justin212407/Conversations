@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [private-operational-listeners]
 specs:
   - specs/behaviors/authenticated-diagnostics.md
   - specs/behaviors/observability.md
 issues: [70, 24, 26]
+pr: 71
 ---
 
 # Plan: Export bounded diagnostics to authenticated receivers
@@ -43,16 +44,16 @@ trust/recovery adoption stays independent.
 
 ## Validation
 
-- [ ] Specification/design accepted and defaults/private metric access preserved.
-- [ ] Safe bounded credential/endpoint config sends only explicit authorization
+- [x] Specification/design accepted and defaults/private metric access preserved.
+- [x] Safe bounded credential/endpoint config sends only explicit authorization
       to the intended receiver, without ambient headers or leaks.
-- [ ] Closed metric projection preserves the five names/labels, cumulative
+- [x] Closed metric projection preserves the five names/labels, cumulative
       counters, reset identity and histogram sums/buckets/units.
-- [ ] Bounds and all lifecycle owners join within existing deadlines, including
+- [x] Bounds and all lifecycle owners join within existing deadlines, including
       real collector DNS failure and healthy/disabled controls.
-- [ ] Collector 401/429/network/quota/oversize failures leave readiness/durable
+- [x] Collector 401/429/network/quota/oversize failures leave readiness/durable
       flow/inference unchanged and preserve privacy with bounded diagnostic loss.
-- [ ] Relevant service/browser/ownership gates and source-pinned receipts pass;
+- [x] Relevant service/browser/ownership gates and source-pinned receipts pass;
       cloud entitlements/PromQL/ingestion/deployed acceptance remain explicit.
 - [ ] PR media, independent/free-model reviews and required exact-head checks
       gate normal merge and actual tracker completion.
@@ -69,10 +70,15 @@ trust/recovery adoption stays independent.
 
 ## Notes
 
-Starts after merged PR #67 at ca86a8dc4ade5d08cb2994c9562ffd1a3ea8dbc6. Independent
-frontend Clerk proxy PR #69 changes different source/docs; no code dependency on it.
-No actual collector, authentication key, account data or environment is supplied
-to this implementation worktree.
+Rebased accepted design onto merged `main` (`cbfaecdfc95f7e6f98c39aef87a1354df40a4ffa`).
+Functional head `0ba5579b3c495d27cd9b3ca83baf5219b6cff251` changes no production code after passing:
+
+- `pnpm services:build`, `services:typecheck`, `services:lint`, `services:gate-lint` (0 errors/warnings in touched packages), `@conversations/service-runtime` 123/123 tests (explicit Basic/Bearer <=2048 ASCII, shared-origin enforcement, orphan/unused auth rejection, ambient header exclusion, 3xx cross-origin non-redirect, 401/429 body privacy, five-family OTLP projection/histograms/count+sum+bucket reset/restart/unknown-registry exclusion, 256 KiB / 2000-point caps, 1 in-flight + 1 replaceable pending, signal-specific TLS, shared lookup `peak <= 1`, dual-signal DNS-outage shutdown, disabled natural exit, and 0-I/O `flush: false` startup-failure cleanup across API/worker/realtime).
+- Full native services suite (`da03ff4` baseline): 399/399; web 47/47 + lint + typecheck; Linux `services:gate-test`: 62/62.
+- Full Linux gates on exact `0ba5579` (all `cleanup: true`): `services:regression` (`jaegerStages: 8`, `prometheusTargets: 3`, `diagnosticPrivacy: true`, `collectorOutagePreservesDomain: true`, `gracefulServiceExits: 3`), `services:shutdown-regression` (outage/healthy/disabled all `naturalApiExit: true`, `lookupChildrenAtExit: 0`, `healthySpans: 1`, `shippedLookupCases: 10`), and `workspace:regression --split-listeners` (`rendererFlows: 8`, `splitListeners: true`, `microphoneRequests: 0`).
+- Hosted CI run `49149226590` on `0ba5579`: `dependencies` (`151192021915`), `foundation` (`151192022309`), and `frontend` (`151193815057`) all pass.
+- Independent Spec/Standards reviews (`PASS` / `PASS`) and separate actual free Command Code `stealth/glyph-cluster:free` (`APPROVE`, `87213ms`, matching model start/end, `end_turn`, `toolEvents: 0`) approve functional `0ba5579`. Prior rejections on `da03ff4` and `7c82481` were resolved and preserved.
+- Per SpecOps pre-merge closeout convention, this final pre-merge commit sets `status: done` and `pr: 71` while leaving the final publication/merge validation item unchecked because exact-head closeout reviews, hosted CI on the closeout SHA, and actual normal merge cannot be preclaimed before execution.
 
 ## Follow-ups
 
