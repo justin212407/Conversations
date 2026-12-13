@@ -27,8 +27,9 @@ For the actual Vercel production deployment:
 2. Supply the production instance's `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` at build
    and runtime and server-only `CLERK_SECRET_KEY`. The API separately needs that
    production issuer/verification configuration and exact authorized parties.
-   Keys remain in ignored local/operator secret storage, never this document,
-   tests, client assets, images, recordings or public build logs.
+   The publishable key intentionally appears in public browser/build
+   configuration. Secret values remain in ignored local/operator secret storage,
+   never this document, tests, client assets, images, recordings or public logs.
 3. Expose Vercel's system environment correctly: the pinned frontend helper uses
    `VERCEL_TARGET_ENV=production` and the assigned
    `VERCEL_PROJECT_PRODUCTION_URL` to select the automatic proxy for a live key.
