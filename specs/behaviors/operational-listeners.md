@@ -27,7 +27,8 @@ WebSocket, and public realtime retains its history WebSocket. Public requests to
 internal authorization, health and metrics routes receive the ordinary safe 404
 envelope. Spoofed Host/Forwarded headers, absolute/encoded request targets and
 WebSocket upgrades cannot select the operational boundary. Public OpenAPI must
-not advertise a private-only metrics endpoint as a public API URL.
+not advertise any now-private operational/internal path as a public API URL,
+including metrics, health and internal authorization.
 
 The operational listener serves `/health/live`, `/health/ready` and `/metrics`,
 plus the API's existing authenticated `/internal/realtime/redeem`, `/check` and
