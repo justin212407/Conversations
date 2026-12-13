@@ -37,26 +37,23 @@ export interface OwnedMetricsInstruments {
   readonly sockets: Gauge<never>
 }
 
+function compareHrTime(a: HrTime, b: HrTime): number {
+  return a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]
+}
+
+function maxHrTime(a: HrTime, b: HrTime): HrTime {
+  return compareHrTime(a, b) >= 0 ? a : b
+}
+
 function nowHrTime(after?: HrTime): HrTime {
   const ms = Date.now()
-  let sec = Math.floor(ms / 1000)
-  let nano = (ms % 1000) * 1_000_000
-  if (after) {
-    if (sec < after[0] || (sec === after[0] && nano < after[1])) {
-      sec = after[0]
-      nano = after[1]
-    }
-  }
-  return [sec, nano]
+  const current: HrTime = [Math.floor(ms / 1000), (ms % 1000) * 1_000_000]
+  return after ? maxHrTime(current, after) : current
 }
 
 function nextHrTime(after: HrTime): HrTime {
   const current = nowHrTime()
-  if (
-    current[0] > after[0] ||
-    (current[0] === after[0] && current[1] > after[1])
-  )
-    return current
+  if (compareHrTime(current, after) > 0) return current
   const nano = after[1] + 1
   return nano >= 1_000_000_000 ? [after[0] + 1, 0] : [after[0], nano]
 }
@@ -84,7 +81,12 @@ export class ClosedMetricsProjector {
   private lastSampleTime: HrTime
   private readonly seriesState = new Map<
     string,
-    { startTime: HrTime; lastValue: number }
+    {
+      startTime: HrTime
+      lastValue: number
+      lastSum?: number
+      lastBuckets?: number[]
+    }
   >()
 
   constructor(
@@ -99,31 +101,49 @@ export class ClosedMetricsProjector {
   private resolveSeriesStart(
     key: string,
     cumulativeValue: number,
-    sampleTime: HrTime
+    sampleTime: HrTime,
+    histogram?: { sum: number; buckets: number[] }
   ): HrTime {
     const existing = this.seriesState.get(key)
     if (!existing) {
       this.seriesState.set(key, {
         startTime: this.processStart,
         lastValue: cumulativeValue,
+        ...(histogram
+          ? { lastSum: histogram.sum, lastBuckets: [...histogram.buckets] }
+          : {}),
       })
       return this.processStart
     }
-    if (cumulativeValue < existing.lastValue) {
+    const reset =
+      cumulativeValue < existing.lastValue ||
+      (histogram !== undefined &&
+        (histogram.sum < (existing.lastSum ?? 0) ||
+          histogram.buckets.some(
+            (count, index) => count < (existing.lastBuckets?.[index] ?? 0)
+          )))
+    if (reset) {
       const resetTime = nextHrTime(
-        existing.startTime[0] > sampleTime[0] ||
-          (existing.startTime[0] === sampleTime[0] &&
-            existing.startTime[1] >= sampleTime[1])
-          ? existing.startTime
-          : sampleTime
+        maxHrTime(
+          maxHrTime(existing.startTime, sampleTime),
+          this.lastSampleTime
+        )
       )
+      this.lastSampleTime = maxHrTime(this.lastSampleTime, resetTime)
       this.seriesState.set(key, {
         startTime: resetTime,
         lastValue: cumulativeValue,
+        ...(histogram
+          ? { lastSum: histogram.sum, lastBuckets: [...histogram.buckets] }
+          : {}),
       })
       return resetTime
     }
     existing.lastValue = cumulativeValue
+    if (histogram) {
+      existing.lastSum = histogram.sum
+      existing.lastBuckets = [...histogram.buckets]
+    }
     return existing.startTime
   }
 
@@ -148,15 +168,10 @@ export class ClosedMetricsProjector {
         entry.value,
         sampleTime
       )
-      const endTime =
-        sampleTime[0] < startTime[0] ||
-        (sampleTime[0] === startTime[0] && sampleTime[1] < startTime[1])
-          ? startTime
-          : sampleTime
       dataPoints.push({
         attributes: labels,
         startTime,
-        endTime,
+        endTime: maxHrTime(sampleTime, startTime),
         value: entry.value,
       })
     }
@@ -210,7 +225,12 @@ export class ClosedMetricsProjector {
       }
       if (entry.metricName === name + "_bucket") {
         const le = rawLabels.le
-        if (typeof le === "number" && Number.isFinite(le))
+        if (
+          typeof le === "number" &&
+          Number.isFinite(le) &&
+          typeof entry.value === "number" &&
+          Number.isFinite(entry.value)
+        )
           group.cumulativeBuckets.set(le, entry.value)
       } else if (entry.metricName === name + "_sum") {
         group.sum = entry.value
@@ -243,16 +263,14 @@ export class ClosedMetricsProjector {
       }
       if (!valid || group.count < previousCumulative) continue
       bucketCounts.push(group.count - previousCumulative)
-      const startTime = this.resolveSeriesStart(key, group.count, sampleTime)
-      const endTime =
-        sampleTime[0] < startTime[0] ||
-        (sampleTime[0] === startTime[0] && sampleTime[1] < startTime[1])
-          ? startTime
-          : sampleTime
+      const startTime = this.resolveSeriesStart(key, group.count, sampleTime, {
+        sum: group.sum,
+        buckets: bucketCounts,
+      })
       dataPoints.push({
         attributes: group.labels,
         startTime,
-        endTime,
+        endTime: maxHrTime(sampleTime, startTime),
         value: {
           buckets: {
             boundaries: [...explicitBounds],
@@ -453,7 +471,8 @@ export class PeriodicMetricsExporter {
     }
   }
 
-  shutdown(): Promise<void> {
+  shutdown(options: { flush?: boolean } = {}): Promise<void> {
+    const flush = options.flush ?? true
     return (this.closing ??= (async () => {
       this.stopTimer()
       this.closed = true
@@ -462,6 +481,7 @@ export class PeriodicMetricsExporter {
         await this.inFlight
         return
       }
+      if (!flush) return
       const finalPayload = await this.collect()
       if (!finalPayload) return
       try {

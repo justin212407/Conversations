@@ -19,6 +19,8 @@ async function main() {
   const diagnostics = new Diagnostics(config)
   let resources: ReturnType<typeof createResources> | undefined
   let relay: ReturnType<typeof createEventRelay> | undefined
+  let voice: ReturnType<typeof createVoiceRelay> | undefined
+  let app: ReturnType<typeof createApi> | undefined
   let handedToServer = false
   try {
     const auth = loadAuthConfig()
@@ -39,7 +41,7 @@ async function main() {
       config: realtimeConfig,
     })
     relay = createEventRelay(store, resources.redis, diagnostics)
-    const voice = createVoiceRelay({
+    voice = createVoiceRelay({
       store,
       redis: resources.redis,
       auth,
@@ -54,7 +56,7 @@ async function main() {
     })
     const ownedResources = resources
     const ownedRelay = relay
-    const app = createApi(
+    app = createApi(
       config,
       {
         ...ownedResources,
@@ -78,13 +80,15 @@ async function main() {
     await startService(app, config)
   } catch (error) {
     if (!handedToServer) {
-      relay?.stop()
-      await Promise.allSettled([
-        relay?.close(),
-        resources?.close(),
-        diagnostics.shutdown(),
-      ])
+      if (app) {
+        await app.close().catch(() => {})
+      } else {
+        relay?.stop()
+        await Promise.allSettled([voice?.close(), relay?.close()])
+        await resources?.close().catch(() => {})
+      }
     }
+    await diagnostics.shutdown({ flush: false }).catch(() => {})
     throw error
   }
 }

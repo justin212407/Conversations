@@ -24,6 +24,7 @@ async function main() {
   let resources: ReturnType<typeof createResources> | undefined
   let text: ReturnType<typeof createTextRuntime> | undefined
   let worker: Worker<ProbeJob, ProbeResult> | undefined
+  let app: ReturnType<typeof createHealthServer> | undefined
   let handedToServer = false
   try {
     const textConfig = loadTextConfig()
@@ -58,7 +59,7 @@ async function main() {
     const ownedResources = resources
     const ownedText = text
     const ownedWorker = worker
-    const app = createHealthServer(
+    app = createHealthServer(
       config,
       {
         stopIntake: async () => {
@@ -97,23 +98,24 @@ async function main() {
       diagnostics
     )
     ownedWorker.on("failed", (job) =>
-      app.log.warn({ jobId: job?.id }, "Foundation probe failed")
+      app!.log.warn({ jobId: job?.id }, "Foundation probe failed")
     )
     ownedWorker.on("completed", (job) =>
-      app.log.info({ jobId: job.id }, "Foundation probe completed")
+      app!.log.info({ jobId: job.id }, "Foundation probe completed")
     )
     ownedText.start()
     handedToServer = true
     await startService(app, config)
   } catch (error) {
     if (!handedToServer) {
-      await Promise.allSettled([
-        worker?.close(true),
-        text?.close(),
-        resources?.close(),
-        diagnostics.shutdown(),
-      ])
+      if (app) {
+        await app.close().catch(() => {})
+      } else {
+        await Promise.allSettled([worker?.close(true), text?.close()])
+        await resources?.close().catch(() => {})
+      }
     }
+    await diagnostics.shutdown({ flush: false }).catch(() => {})
     throw error
   }
 }

@@ -63,12 +63,10 @@ const envSchema = z.object({
 export type ServiceConfig = z.infer<typeof envSchema> & { service: ServiceName }
 
 function validDiagnosticAuthorization(value: string): boolean {
-  if (value.length > 2048) return false
-  if (
-    !/^(?:Basic [A-Za-z0-9+/]+={0,2}|Bearer [A-Za-z0-9._~+/-]+=*)$/.test(value)
+  return (
+    value.length <= 2048 &&
+    /^(?:Basic [A-Za-z0-9+/]+={0,2}|Bearer [A-Za-z0-9._~+/-]+=*)$/.test(value)
   )
-    return false
-  return !/^(?:Basic|Bearer) =+$/.test(value)
 }
 
 function validateCollectorEndpoint(

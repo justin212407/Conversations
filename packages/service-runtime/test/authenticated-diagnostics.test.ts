@@ -115,6 +115,52 @@ test("authenticated diagnostics config validates endpoints, interval, auth synta
       !error.message.includes(authCanary)
   )
 
+  // Orphan signal-specific credentials without matching endpoints must fail
+  assert.throws(
+    () =>
+      loadConfig("api", {
+        ...prodEnv,
+        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
+          "https://metrics.example/v1/metrics",
+        OBSERVABILITY_OTLP_TRACES_AUTHORIZATION: "Bearer " + authCanary,
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message ===
+        "Invalid service configuration: OBSERVABILITY_OTLP_TRACES_AUTHORIZATION" &&
+      !error.message.includes(authCanary)
+  )
+  assert.throws(
+    () =>
+      loadConfig("api", {
+        ...prodEnv,
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://traces.example/v1/traces",
+        OBSERVABILITY_OTLP_METRICS_AUTHORIZATION: "Bearer " + authCanary,
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message ===
+        "Invalid service configuration: OBSERVABILITY_OTLP_METRICS_AUTHORIZATION" &&
+      !error.message.includes(authCanary)
+  )
+  // Unused shared credential when both configured signals have explicit overrides must fail
+  assert.throws(
+    () =>
+      loadConfig("api", {
+        ...prodEnv,
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://otlp.example/v1/traces",
+        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "https://otlp.example/v1/metrics",
+        OBSERVABILITY_OTLP_AUTHORIZATION: "Bearer " + authCanary,
+        OBSERVABILITY_OTLP_TRACES_AUTHORIZATION: "Bearer trace-only",
+        OBSERVABILITY_OTLP_METRICS_AUTHORIZATION: "Bearer metrics-only",
+      }),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message ===
+        "Invalid service configuration: OBSERVABILITY_OTLP_AUTHORIZATION" &&
+      !error.message.includes(authCanary)
+  )
+
   // Shared credential with mismatched origins must fail
   assert.throws(
     () =>
@@ -347,6 +393,43 @@ test("authenticated traces and metrics exclude ambient OTLP headers and never fo
 
   assert.ok(redirectorHits >= 2)
   assert.equal(targetHits, 0)
+
+  // Signal-specific credentials send distinct auth headers to distinct origins
+  const traceAuthSeen: Array<string | undefined> = []
+  const metricAuthSeen: Array<string | undefined> = []
+  const traceServer = createServer((req, res) => {
+    traceAuthSeen.push(req.headers.authorization)
+    req.resume()
+    res.writeHead(200)
+    res.end("{}")
+  })
+  const metricServer = createServer((req, res) => {
+    metricAuthSeen.push(req.headers.authorization)
+    req.resume()
+    res.writeHead(200)
+    res.end("{}")
+  })
+  const tracePort = await listen(traceServer)
+  const metricPort = await listen(metricServer)
+  t.after(() => closeServer(traceServer))
+  t.after(() => closeServer(metricServer))
+
+  const splitAuthDiag = new Diagnostics(
+    loadConfig("api", {
+      ...baseEnv,
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
+        "http://127.0.0.1:" + tracePort + "/v1/traces",
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
+        "http://127.0.0.1:" + metricPort + "/v1/metrics",
+      OBSERVABILITY_OTLP_TRACES_AUTHORIZATION: "Bearer trace-secret-only",
+      OBSERVABILITY_OTLP_METRICS_AUTHORIZATION: "Basic bWV0cmljczpzZWNyZXQ=",
+    }),
+    { stream: { write() {} } }
+  )
+  await splitAuthDiag.run("command.admit", {}, async () => {})
+  await splitAuthDiag.shutdown()
+  assert.deepEqual(traceAuthSeen, ["Bearer trace-secret-only"])
+  assert.deepEqual(metricAuthSeen, ["Basic bWV0cmljczpzZWNyZXQ="])
 })
 
 test("closed five-family OTLP metrics projection preserves semantics, buckets, reset identity and excludes unknown registry metrics", async (t) => {
@@ -538,6 +621,68 @@ test("closed five-family OTLP metrics projection preserves semantics, buckets, r
   assert.ok(
     BigInt(afterResetPoint.startTimeUnixNano) >
       BigInt(firstPoint.startTimeUnixNano)
+  )
+
+  // Verify conversations_operation_duration_seconds histogram family semantics
+  const opHistPayload = payloads.find((p) =>
+    Boolean(findMetric(p, "conversations_operation_duration_seconds"))
+  )!
+  assert.ok(opHistPayload, "expected operation duration histogram in OTLP")
+  const opHist = findMetric(
+    opHistPayload,
+    "conversations_operation_duration_seconds"
+  )!
+  assert.equal(opHist.unit, "s")
+  assert.equal(opHist.histogram?.aggregationTemporality, 2)
+  const opHistPoint = opHist.histogram!.dataPoints.find(
+    (dp) => attrMap(dp.attributes).stage === "job.publish"
+  )!
+  assert.deepEqual(attrMap(opHistPoint.attributes), {
+    service: "api",
+    stage: "job.publish",
+    outcome: "success",
+  })
+  assert.deepEqual(
+    opHistPoint.explicitBounds,
+    [0.01, 0.05, 0.25, 1, 5, 15, 60, 120]
+  )
+  assert.equal(opHistPoint.count, 1)
+  assert.equal(
+    opHistPoint.bucketCounts.reduce((a, b) => a + b, 0),
+    1
+  )
+  assert.ok(opHistPoint.sum >= 0)
+
+  // Histogram reset detection when count is unchanged (count=1, sum=5.0 -> reset -> count=1, sum=0.02)
+  payloads.length = 0
+  const histResetDiag = new Diagnostics(
+    loadConfig("api", {
+      ...baseEnv,
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
+        "http://127.0.0.1:" + port + "/v1/metrics",
+    }),
+    { stream: { write() {} }, metricsIntervalMs: 60 }
+  )
+  histResetDiag.http("/v1/me", "GET", 200, 5.0)
+  await delay(100)
+  histResetDiag.registry.resetMetrics()
+  histResetDiag.http("/v1/me", "GET", 200, 0.02)
+  await histResetDiag.shutdown()
+  assert.ok(payloads.length >= 2)
+  const firstHistReset = findMetric(
+    payloads[0]!,
+    "conversations_http_request_duration_seconds"
+  )!.histogram!.dataPoints[0]!
+  const finalHistReset = findMetric(
+    payloads.at(-1)!,
+    "conversations_http_request_duration_seconds"
+  )!.histogram!.dataPoints[0]!
+  assert.equal(firstHistReset.count, 1)
+  assert.equal(finalHistReset.count, 1)
+  assert.ok(finalHistReset.sum < firstHistReset.sum)
+  assert.ok(
+    BigInt(finalHistReset.startTimeUnixNano) >
+      BigInt(firstHistReset.startTimeUnixNano)
   )
 })
 
@@ -989,7 +1134,16 @@ test(
     assert.ok(sharedPaths.includes("/v1/metrics"))
 
     // 4. Startup failure cleanup: compiled API/worker/realtime with metrics enabled
-    // must exit promptly (no leaked interval timer) when downstream config fails.
+    // must exit promptly (no leaked interval timer) and send 0 outbound flush requests.
+    let startupReceiverHits = 0
+    const startupReceiver = createServer((req, res) => {
+      startupReceiverHits++
+      req.resume()
+      res.writeHead(200)
+      res.end("{}")
+    })
+    const startupReceiverPort = await listen(startupReceiver)
+    t.after(() => closeServer(startupReceiver))
     const entrypoints = [
       new URL("../../../apps/api/dist/index.js", import.meta.url).pathname,
       new URL("../../../apps/worker/dist/index.js", import.meta.url).pathname,
@@ -1000,10 +1154,11 @@ test(
         env: {
           ...childEnvironment(),
           NODE_ENV: "production",
+          OBSERVABILITY_ALLOW_PRIVATE_HTTP: "true",
           REDIS_URL: "redis://127.0.0.1:6379",
           DATABASE_URL: "postgresql://t:t@127.0.0.1/t",
           OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
-            "https://otlp.example/v1/metrics",
+            "http://127.0.0.1:" + startupReceiverPort + "/v1/metrics",
           OTEL_EXPORTER_OTLP_METRICS_INTERVAL_SECONDS: "60",
           OBSERVABILITY_OTLP_AUTHORIZATION: "Bearer " + authCanary,
           // Missing required production secrets causes downstream config failure after new Diagnostics()
@@ -1016,6 +1171,7 @@ test(
       assert.ok(!res.output.includes(authCanary))
       assert.ok(!res.errors.includes(authCanary))
     }
+    assert.equal(startupReceiverHits, 0)
 
     // 5. All-disabled diagnostics creates zero timers/children/sockets (event loop exits naturally without shutdown)
     const disabledNaturalExit = await run(

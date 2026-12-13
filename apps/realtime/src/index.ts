@@ -14,12 +14,13 @@ async function main() {
   const diagnostics = new Diagnostics(config)
   let resources: ReturnType<typeof createResources> | undefined
   let gateway: ReturnType<typeof createGateway> | undefined
+  let app: ReturnType<typeof createHealthServer> | undefined
   let handedToServer = false
   try {
     const realtimeConfig = loadRealtimeConfig()
     resources = createResources(config)
     const ownedResources = resources
-    const app = createHealthServer(
+    app = createHealthServer(
       config,
       {
         ...ownedResources,
@@ -53,13 +54,15 @@ async function main() {
     await startService(app, config)
   } catch (error) {
     if (!handedToServer) {
-      gateway?.stop()
-      await Promise.allSettled([
-        gateway?.close(),
-        resources?.close(),
-        diagnostics.shutdown(),
-      ])
+      if (app) {
+        await app.close().catch(() => {})
+      } else {
+        gateway?.stop()
+        await gateway?.close().catch(() => {})
+        await resources?.close().catch(() => {})
+      }
     }
+    await diagnostics.shutdown({ flush: false }).catch(() => {})
     throw error
   }
 }

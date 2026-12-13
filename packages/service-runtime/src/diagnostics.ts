@@ -633,25 +633,32 @@ export class Diagnostics {
     this.httpRequests.inc(labels)
     this.httpDuration.observe(labels, Math.max(0, seconds))
   }
-  shutdown(): Promise<void> {
+  shutdown(options: { flush?: boolean } = {}): Promise<void> {
+    const flush = options.flush ?? true
     return (this.closing ??= (async () => {
       this.active.disable()
       this.metricsExporter?.stopTimer()
       let timer: NodeJS.Timeout | undefined
       let cleanupFailed = false
       try {
-        await Promise.race([
-          Promise.allSettled([
-            this.provider.shutdown(),
-            this.metricsExporter?.shutdown(),
-          ]),
-          new Promise<void>((resolve) => {
-            timer = setTimeout(
-              resolve,
-              Math.min(1000, Math.floor(this.config.SHUTDOWN_TIMEOUT_MS / 4))
-            )
-          }),
-        ])
+        if (flush) {
+          await Promise.race([
+            Promise.allSettled([
+              this.provider.shutdown(),
+              this.metricsExporter?.shutdown({ flush: true }),
+            ]),
+            new Promise<void>((resolve) => {
+              timer = setTimeout(
+                resolve,
+                Math.min(1000, Math.floor(this.config.SHUTDOWN_TIMEOUT_MS / 4))
+              )
+            }),
+          ])
+        } else {
+          await Promise.allSettled([
+            this.metricsExporter?.shutdown({ flush: false }),
+          ])
+        }
       } finally {
         clearTimeout(timer)
         const closers = await Promise.allSettled([
