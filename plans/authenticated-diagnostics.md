@@ -79,6 +79,7 @@ Functional head `0ba5579b3c495d27cd9b3ca83baf5219b6cff251` changes no production
 - Hosted CI run `49149226590` on `0ba5579`: `dependencies` (`151192021915`), `foundation` (`151192022309`), and `frontend` (`151193815057`) all pass.
 - Independent Spec/Standards reviews (`PASS` / `PASS`) and separate actual free Command Code `stealth/glyph-cluster:free` (`APPROVE`, `87213ms`, matching model start/end, `end_turn`, `toolEvents: 0`) approve functional `0ba5579`. Prior rejections on `da03ff4` and `7c82481` were resolved and preserved.
 - Per SpecOps pre-merge closeout convention, this final pre-merge commit sets `status: done` and `pr: 71` while leaving the final publication/merge validation item unchecked because exact-head closeout reviews, hosted CI on the closeout SHA, and actual normal merge cannot be preclaimed before execution.
+- Cloud/hosted acceptance (`#24`/`#26`: actual cloud OTLP entitlements, PromQL translation, ingestion, retention, and deployed security/observability receipts) and managed datastore public-TLS profile/loss-policy acceptance (`#64`) remain explicitly open and are not claimed by this local closeout.
 
 ## Follow-ups
 
