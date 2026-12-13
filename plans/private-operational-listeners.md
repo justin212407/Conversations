@@ -44,13 +44,13 @@ selects/provisions hosts nor accepts managed TLS or actual network isolation.
 
 ## Validation
 
-- [ ] Specification/design accepted; configuration rejects invalid/equal ports
+- [x] Specification/design accepted; configuration rejects invalid/equal ports
       and worker misuse without leaking values; default mode is unchanged.
-- [ ] Actual public/private HTTP and WebSocket tests enforce route boundaries,
+- [x] Actual public/private HTTP and WebSocket tests enforce route boundaries,
       including malicious headers/targets and valid credentials on wrong ports.
-- [ ] Private auth/metrics, disabled metrics and shared dependency readiness/
+- [x] Private auth/metrics, disabled metrics and shared dependency readiness/
       registry semantics pass without duplicate resources or telemetry owners.
-- [ ] Startup failure on either port and bounded shutdown join all owned sockets,
+- [x] Startup failure on either port and bounded shutdown join all owned sockets,
       listeners, handlers and resources exactly once, with truthful failure.
 - [ ] Relevant service/voice/text/privacy/browser regressions pass; docs clearly
       distinguish local boundaries from actual platform isolation/TLS evidence.
@@ -74,6 +74,17 @@ domain target ports; Free has no Edge Rules allowance. Research PR #63 is still
 conditional. Existing Convex data and owner databases remain untouched.
 
 ## Follow-ups
+
+Implementation checkpoint: optional split sockets share the pinned Fastify
+`routing` API and server-owned request identity, with one readiness/registry/
+resource/telemetry owner. Real TCP tests cover both bind collisions, signed
+REST/history/voice, wrong-listener tickets, metrics and internal bearer guards,
+inflight drain, cleanup failures and actual SIGTERM deadlines on either listener.
+The service suites passed locally; native macOS process-group/browser gates are
+explicitly unsupported by their existing Linux `/proc` precondition. Final Linux
+gate evidence remains pending. The optional browser `--split-listeners` mode is
+also required by the frontend workflow alongside the unchanged default gate.
+No provider, account, TLS or cloud isolation acceptance is claimed here.
 
 Tracked as #66 local listener feature and #24/#26 actual deployment acceptance;
 #64 retains selected managed-Valkey compatibility/recovery checks.

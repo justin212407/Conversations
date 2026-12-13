@@ -9,6 +9,7 @@ import {
   createHealthServer,
   serviceDiagnostics,
   requestCorrelation,
+  operationalPath,
   type Diagnostics,
   type Resources,
   type ServiceConfig,
@@ -157,6 +158,21 @@ export function createApi(
   })
   app.get("/openapi.json", async () => {
     const document = voice ? withVoiceOpenapi(openapi) : openapi
+    if (config.PUBLIC_PORT !== undefined)
+      return {
+        ...document,
+        paths: Object.fromEntries(
+          Object.entries(document.paths).filter(
+            ([path]) => !operationalPath(path)
+          )
+        ),
+        components: {
+          ...document.components,
+          securitySchemes: {
+            ClerkBearer: document.components.securitySchemes.ClerkBearer,
+          },
+        },
+      }
     if (!serviceDiagnostics(app).metricsToken) return document
     return {
       ...document,

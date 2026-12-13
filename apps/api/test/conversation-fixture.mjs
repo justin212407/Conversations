@@ -48,13 +48,14 @@ export async function createConversationApi(t, options = {}) {
   const store = new ConversationStore(database.pool)
   const logs = []
   const voice = options.voice?.(store, auth)
+  const serviceConfig = loadConfig("api", {
+    DATABASE_URL: database.connectionString,
+    REDIS_URL: "redis://localhost",
+    LOG_LEVEL: "info",
+    ...options.environment,
+  })
   app = createApi(
-    loadConfig("api", {
-      DATABASE_URL: database.connectionString,
-      REDIS_URL: "redis://localhost",
-      LOG_LEVEL: "info",
-      ...options.environment,
-    }),
+    serviceConfig,
     { dependencies: [], close: async () => {} },
     store,
     auth,
@@ -81,5 +82,16 @@ export async function createConversationApi(t, options = {}) {
       )
     return result.json()
   }
-  return { ...database, app, request, create, store, logs, tokens, auth, voice }
+  return {
+    ...database,
+    app,
+    request,
+    create,
+    store,
+    logs,
+    tokens,
+    auth,
+    voice,
+    serviceConfig,
+  }
 }

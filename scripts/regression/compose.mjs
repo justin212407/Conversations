@@ -72,7 +72,10 @@ export async function verifyDocker(execute = run, env = childEnvironment()) {
     throw new GateFailure("docker-target", "precondition")
   return prefix
 }
-export async function reservations({ browser = false } = {}) {
+export async function reservations({
+  browser = false,
+  splitListeners = false,
+} = {}) {
   const servers = [],
     ports = {}
   try {
@@ -83,6 +86,7 @@ export async function reservations({ browser = false } = {}) {
       "jaeger",
       "prom",
       ...(browser ? ["browser"] : []),
+      ...(splitListeners ? ["apiOperations", "realtimeOperations"] : []),
     ]) {
       const server = createServer()
       servers.push(server)
@@ -111,11 +115,14 @@ export async function reservations({ browser = false } = {}) {
     throw error
   }
 }
-export async function prepare({ browser = false } = {}) {
+export async function prepare({
+  browser = false,
+  splitListeners = false,
+} = {}) {
   const owned = await privateRunDirectory()
   let ports
   try {
-    ports = await reservations({ browser })
+    ports = await reservations({ browser, splitListeners })
     const signing = generateKeyPairSync("rsa", { modulusLength: 2048 })
     const secret = () => randomBytes(32).toString("base64url")
     const credentials = {
@@ -172,6 +179,20 @@ export async function prepare({ browser = false } = {}) {
         )
         .join("\n") + "\n"
     )
+    // Only the opt-in verification run gets this isolated Compose override.
+    // Internal PORT/probes/scrapes remain 4300/4301; product sockets use 4310/4311.
+    const operationsFile = splitListeners
+      ? await owned.write(
+          "split-listeners.yml",
+          "services:\n" +
+            ["api", "realtime"]
+              .map(
+                (name, index) =>
+                  `  ${name}:\n    ports: !override ["127.0.0.1:${ports.ports[name]}:${4310 + index}", "127.0.0.1:${ports.ports[name + "Operations"]}:${4300 + index}"]\n    environment:\n      PUBLIC_PORT: "${4310 + index}"\n`
+              )
+              .join("")
+        )
+      : undefined
     return {
       ...owned,
       ports: ports.ports,
@@ -180,6 +201,7 @@ export async function prepare({ browser = false } = {}) {
       credentials,
       image,
       envFile,
+      operationsFile,
     }
   } catch (error) {
     await ports?.release()
@@ -192,6 +214,7 @@ export function composeController(
   prefix,
   { execute = run, signal, env = childEnvironment(), files = [] } = {}
 ) {
+  files = [...(owned.operationsFile ? [owned.operationsFile] : []), ...files]
   if (
     !Array.isArray(files) ||
     files.some(

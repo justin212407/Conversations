@@ -5,6 +5,7 @@ import { Buffer } from "node:buffer"
 const { queueMicrotask } = globalThis
 import { Redis } from "ioredis"
 import { WebSocket } from "ws"
+import { startService } from "@conversations/service-runtime"
 import { VoiceProviderError } from "@conversations/voice-provider"
 import { encodeVoiceFrame, decodeVoiceFrame } from "@conversations/shared"
 import {
@@ -163,6 +164,7 @@ export async function fixture(t, options = {}) {
     VOICE_HEARTBEAT_MS: "1000",
   })
   const api = await createConversationApi(t, {
+    environment: options.environment,
     tokenSeconds: options.tokenSeconds,
     allowCloseFailure: options.allowCloseFailure,
     diagnostics: options.diagnostics,
@@ -179,7 +181,9 @@ export async function fixture(t, options = {}) {
         diagnostics: options.diagnostics,
       }),
   })
-  await api.app.listen({ host: "127.0.0.1", port: 0 })
+  if (api.serviceConfig.PUBLIC_PORT !== undefined)
+    await startService(api.app, api.serviceConfig)
+  else await api.app.listen({ host: "127.0.0.1", port: 0 })
   config.publicUrl =
     "ws://127.0.0.1:" + api.app.server.address().port + "/v1/voice/audio"
   const clients = new Set()

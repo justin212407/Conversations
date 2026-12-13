@@ -7,6 +7,9 @@ import { WebSocket } from "ws"
 import {
   loadRealtimeConfig,
   redisConnectionOptions,
+  loadConfig,
+  createHealthServer,
+  startService,
 } from "@conversations/service-runtime"
 import {
   createConversationApi,
@@ -44,6 +47,7 @@ export async function fixture(t, options = {}) {
     CLERK_AUTHORIZED_PARTIES: origin,
   })
   const api = await createConversationApi(t, {
+    environment: options.environment,
     tokenSeconds: options.tokenSeconds,
     realtime: (store, auth) => {
       const realtime = createRealtimeApi({ redis, store, auth, config }),
@@ -55,15 +59,36 @@ export async function fixture(t, options = {}) {
       return realtime
     },
   })
-  await api.app.listen({ host: "127.0.0.1", port: 0 })
-  config.REALTIME_API_URL = `http://127.0.0.1:${api.app.server.address().port}`
-  let server, gateway
+  if (api.serviceConfig.PUBLIC_PORT !== undefined)
+    await startService(api.app, api.serviceConfig)
+  else await api.app.listen({ host: "127.0.0.1", port: 0 })
+  config.REALTIME_API_URL = `http://127.0.0.1:${api.serviceConfig.PUBLIC_PORT !== undefined ? api.serviceConfig.PORT : api.app.server.address().port}`
+  let server, gateway, runtimeApp
   async function start(port = 0) {
-    server = createServer((_req, res) => {
-      res.end("ok")
-    })
-    gateway = createGateway({ server, redisUrl, config })
-    await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve))
+    if (options.realtimeEnvironment) {
+      const service = loadConfig("realtime", {
+        REDIS_URL: redisUrl,
+        ...options.realtimeEnvironment,
+      })
+      runtimeApp = createHealthServer(service, {
+        dependencies: [{ name: "redis", check: () => redis.ping() }],
+        stopIntake: async () => {
+          gateway.stop()
+        },
+        close: async () => {
+          await gateway.close()
+        },
+      })
+      server = runtimeApp.server
+      gateway = createGateway({ server, redisUrl, config })
+      await startService(runtimeApp, service)
+    } else {
+      server = createServer((_req, res) => {
+        res.end("ok")
+      })
+      gateway = createGateway({ server, redisUrl, config })
+      await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve))
+    }
     config.REALTIME_PUBLIC_URL = `ws://127.0.0.1:${server.address().port}/v1/connect`
     await until(async () => {
       try {
@@ -77,12 +102,18 @@ export async function fixture(t, options = {}) {
   await start()
   const relay = createEventRelay(api.store, redis)
   if (options.relay !== false) relay.start()
+  async function closeGateway() {
+    if (runtimeApp) await runtimeApp.close()
+    else {
+      gateway.stop()
+      await gateway.close()
+      await new Promise((resolve) => server.close(resolve))
+    }
+  }
   t.after(async () => {
     relay.stop()
     await relay.close()
-    gateway.stop()
-    await gateway.close()
-    await new Promise((resolve) => server.close(resolve))
+    await closeGateway()
     const keys = await redis.keys(config.REALTIME_REDIS_PREFIX + ":*")
     if (keys.length) await redis.del(...keys)
     redis.disconnect()
@@ -125,9 +156,7 @@ export async function fixture(t, options = {}) {
     },
     async restart() {
       const port = server.address().port
-      gateway.stop()
-      await gateway.close()
-      await new Promise((resolve) => server.close(resolve))
+      await closeGateway()
       await start(port)
     },
   }

@@ -99,5 +99,7 @@ jobs:
         run: pnpm --filter web exec playwright install --with-deps chromium
       - name: Renderer and real-service browser lifecycle
         run: pnpm workspace:regression
+      - name: Real-service browser lifecycle with separate operational listeners
+        run: pnpm workspace:regression --split-listeners
       - name: Actual browser ownership, deadline and signal cleanup
         run: pnpm workspace:browser-test
