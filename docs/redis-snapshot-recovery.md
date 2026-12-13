@@ -87,7 +87,17 @@ unique IDs; the first four are exactly unchanged across recovery. It uses one
 synthetic voice response/transcription. The 11.33-second MP4 has one video track
 and zero audio tracks; two new screenshots show the fresh and recovered views.
 No authentication screen, owner credential, physical microphone or real inference
-was recorded. Exact-head publication/CI/free-model gates remain separate.
+was recorded. [PR #65](https://github.com/justin212407/Conversations/pull/65)
+embeds the two screenshots and recording. Remote rendering and all three asset
+byte identities were verified before the exact temporary files were removed.
+
+At receipt head `7be8b173c42a5870b4dc92d43716ae0c76df5b5f`, both independent
+Spec/Standards reviews and the actual separate free Glyph review approve.
+[Hosted run 49108405436](https://github.com/justin212407/Conversations/actions/runs/49108405436)
+passes foundation, dependencies and frontend, including full Linux harness,
+container lifecycle, shutdown, browser and dependency checks. Final documentation
+closeout still receives its own required merge checks. These are local/CI
+receipts, not actual managed Valkey or deployed acceptance.
 
 ## Rollout and rollback boundary
 

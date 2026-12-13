@@ -1,11 +1,12 @@
 ---
-status: in-progress
+status: done
 depends: [lifecycle-voice-completion]
 specs:
   - specs/behaviors/transport-ticket-recovery.md
   - specs/api/conversations.md
   - specs/behaviors/gemini-voice.md
 issues: [64, 24, 26]
+pr: 65
 ---
 
 # Plan: Preserve transport fencing across Redis snapshot recovery
@@ -54,7 +55,7 @@ production identity/private networking and deployed acceptance remain #26/#24.
       singular and no new real inference is required.
 - [x] Terminal-job replay does not rerun inference; acknowledged-job loss reaches
       bounded explicit interruption and normal user retry remains available.
-- [ ] Relevant storage/API/worker/realtime/browser/privacy gates pass, exact-head
+- [x] Relevant storage/API/worker/realtime/browser/privacy gates pass, exact-head
       reviews and required CI pass, and media/receipts preserve external limits.
 
 ## Risks / unknowns
@@ -82,7 +83,15 @@ periodic-access regression. Initial browser failures were an absent pinned
 executable; installing it resolves the setup. The new current-source silent flow
 and two screenshots preserve exact history after a restored released grant. See
 [recovery evidence](../docs/redis-snapshot-recovery.md) for scope and rollout.
-Publication, required hosted checks and separate free-model approval remain gates.
+PR #65 embeds the new two screenshots and silent recording; remote rendering and
+all asset bytes match, and 56 temporary media/frame files were removed afterward.
+Hosted run `49108405436` passes all three required jobs at `7be8b173`: foundation
+`151062281195`, dependencies `151062280959`, frontend `151063923364`. Both final
+independent review axes pass that exact head, and actual separate Command Code
+`stealth/glyph-cluster:free` returns APPROVE for it, with matching model start/end,
+successful `end_turn`, no tools and 237461 ms. Final documentation closeout
+reviews/required checks gate the normal merge; no managed-service or production
+acceptance is implied by this completed local plan.
 
 ## Follow-ups
 
