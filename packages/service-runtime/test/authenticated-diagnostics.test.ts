@@ -1157,6 +1157,8 @@ test(
           OBSERVABILITY_ALLOW_PRIVATE_HTTP: "true",
           REDIS_URL: "redis://127.0.0.1:6379",
           DATABASE_URL: "postgresql://t:t@127.0.0.1/t",
+          OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
+            "http://127.0.0.1:" + startupReceiverPort + "/v1/traces",
           OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
             "http://127.0.0.1:" + startupReceiverPort + "/v1/metrics",
           OTEL_EXPORTER_OTLP_METRICS_INTERVAL_SECONDS: "60",
@@ -1171,6 +1173,21 @@ test(
       assert.ok(!res.output.includes(authCanary))
       assert.ok(!res.errors.includes(authCanary))
     }
+    assert.equal(startupReceiverHits, 0)
+
+    // Non-flushing shutdown with queued spans and metrics shuts down BatchSpanProcessor cleanly with 0 I/O
+    const noFlushDiag = new Diagnostics(
+      loadConfig("api", {
+        ...baseEnv,
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
+          "http://127.0.0.1:" + startupReceiverPort + "/v1/traces",
+        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:
+          "http://127.0.0.1:" + startupReceiverPort + "/v1/metrics",
+      }),
+      { stream: { write() {} }, metricsIntervalMs: 60000 }
+    )
+    await noFlushDiag.run("command.admit", {}, async () => {})
+    await noFlushDiag.shutdown({ flush: false })
     assert.equal(startupReceiverHits, 0)
 
     // 5. All-disabled diagnostics creates zero timers/children/sockets (event loop exits naturally without shutdown)

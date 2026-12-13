@@ -385,6 +385,7 @@ export class Diagnostics {
       !options.metricsSender && config.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
     )
 
+    let createdProvider: TracerProvider | undefined
     try {
       if (needTraceTransport || needMetricsTransport)
         this.sharedLookup = createSharedLookup(options.lookup)
@@ -413,7 +414,7 @@ export class Diagnostics {
       }
 
       const exporter = options.exporter ?? this.traceTransport?.exporter
-      this.provider = new TracerProvider({
+      createdProvider = new TracerProvider({
         resource,
         sampler: new TraceIdRatioBasedSampler(config.TRACE_SAMPLE_RATIO),
         spanLimits: {
@@ -434,6 +435,7 @@ export class Diagnostics {
             ]
           : [],
       })
+      this.provider = createdProvider
       this.tracer = this.provider.getTracer("conversations-services", "1")
 
       const metricsSend = options.metricsSender ?? this.metricsTransport?.send
@@ -475,6 +477,7 @@ export class Diagnostics {
       void this.traceTransport?.close().catch(() => {})
       void this.metricsTransport?.close().catch(() => {})
       void this.sharedLookup?.close().catch(() => {})
+      void createdProvider?.shutdown().catch(() => {})
       throw error
     }
   }
@@ -640,27 +643,7 @@ export class Diagnostics {
       this.metricsExporter?.stopTimer()
       let timer: NodeJS.Timeout | undefined
       let cleanupFailed = false
-      try {
-        if (flush) {
-          await Promise.race([
-            Promise.allSettled([
-              this.provider.shutdown(),
-              this.metricsExporter?.shutdown({ flush: true }),
-            ]),
-            new Promise<void>((resolve) => {
-              timer = setTimeout(
-                resolve,
-                Math.min(1000, Math.floor(this.config.SHUTDOWN_TIMEOUT_MS / 4))
-              )
-            }),
-          ])
-        } else {
-          await Promise.allSettled([
-            this.metricsExporter?.shutdown({ flush: false }),
-          ])
-        }
-      } finally {
-        clearTimeout(timer)
+      const closeTransports = async () => {
         const closers = await Promise.allSettled([
           this.traceTransport?.close(),
           this.metricsTransport?.close(),
@@ -668,6 +651,27 @@ export class Diagnostics {
         ])
         if (closers.some((result) => result.status === "rejected"))
           cleanupFailed = true
+      }
+      try {
+        if (!flush) {
+          // Fence transports/lookup before shutting down processors so failed startup performs zero I/O.
+          await closeTransports()
+        }
+        await Promise.race([
+          Promise.allSettled([
+            this.provider.shutdown(),
+            this.metricsExporter?.shutdown({ flush }),
+          ]),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(
+              resolve,
+              Math.min(1000, Math.floor(this.config.SHUTDOWN_TIMEOUT_MS / 4))
+            )
+          }),
+        ])
+      } finally {
+        clearTimeout(timer)
+        await closeTransports()
       }
       if (cleanupFailed) throw lookupFailure()
     })())
