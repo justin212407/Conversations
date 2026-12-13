@@ -43,16 +43,16 @@ production identity/private networking and deployed acceptance remain #26/#24.
 
 ## Validation
 
-- [ ] Real rollback fixture reproduces the original consumption/release gaps.
-- [ ] Specification/design reviewed; additive migration applies idempotently to
+- [x] Real rollback fixture reproduces the original consumption/release gaps.
+- [x] Specification/design reviewed; additive migration applies idempotently to
       existing conversation history without exposing credentials.
-- [ ] Concurrent/restored history and audio tickets consume at most once across
+- [x] Concurrent/restored history and audio tickets consume at most once across
       API instances; wrong scope/Origin/purpose and uncertain storage fail closed.
-- [ ] Acknowledged release cannot be reversed by restoring its Redis grant;
+- [x] Acknowledged release cannot be reversed by restoring its Redis grant;
       expired/pruned authority never admits an old ticket or connection.
-- [ ] Actual sockets recover with fresh tickets/history; voice ownership remains
+- [x] Actual sockets recover with fresh tickets/history; voice ownership remains
       singular and no new real inference is required.
-- [ ] Terminal-job replay does not rerun inference; acknowledged-job loss reaches
+- [x] Terminal-job replay does not rerun inference; acknowledged-job loss reaches
       bounded explicit interruption and normal user retry remains available.
 - [ ] Relevant storage/API/worker/realtime/browser/privacy gates pass, exact-head
       reviews and required CI pass, and media/receipts preserve external limits.
@@ -72,6 +72,17 @@ Started from merged main `1a2870948e560a07223afc0e12f8e79f059d08e8` after PR #62
 PR #63 remains a conditional research draft; no hosted configuration is selected
 by this local feature. No owner credentials, old Convex data or cloud resources
 are required.
+
+Functional `333a5319a4671000a7aaf064f019817772eaa884` passes all 379 service tests
+and all 12 real browser integration cases, with synthetic identity/providers/audio
+and isolated real storage. Both independent review axes pass. The first broad
+suite exposed the composite ledger FK's ownership-change conflict; independent
+references plus current-owner rechecks correct it while preserving the original
+periodic-access regression. Initial browser failures were an absent pinned
+executable; installing it resolves the setup. The new current-source silent flow
+and two screenshots preserve exact history after a restored released grant. See
+[recovery evidence](../docs/redis-snapshot-recovery.md) for scope and rollout.
+Publication, required hosted checks and separate free-model approval remain gates.
 
 ## Follow-ups
 
