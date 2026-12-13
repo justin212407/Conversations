@@ -1,0 +1,78 @@
+---
+status: in-progress
+depends: [lifecycle-voice-completion]
+specs:
+  - specs/behaviors/transport-ticket-recovery.md
+  - specs/api/conversations.md
+  - specs/behaviors/gemini-voice.md
+issues: [64, 24, 26]
+---
+
+# Plan: Preserve transport fencing across Redis snapshot recovery
+
+## Scope
+
+Implement the local durable ticket/connection authority required before adopting
+snapshot-backed managed coordination in #64. Preserve the separate services,
+public API, short-lived Redis credentials, PostgreSQL operation authority and
+existing queue-expiry recovery. Provider selection, actual managed settings,
+production identity/private networking and deployed acceptance remain #26/#24.
+
+## Implements
+
+- Transport recovery: hashed durable ticket consumption and acknowledged release
+  survive Redis-only rollback, with scoped authorization and bounded retention.
+- Conversations: one-use history tickets, live access rechecks and fresh-ticket
+  socket recovery retain the public protocol.
+- Gemini voice: durable ticket consumption precedes the existing one-owner claim;
+  no additional provider call, automatic retry or raw audio persistence.
+
+## Approach
+
+1. Reproduce restored consumed history/audio tickets and released grants against
+   isolated real storage; retain failing pre-fix evidence.
+2. Review the specification and additive migration design before implementation.
+   Store only scoped ticket digests/deadlines/state; no bearer credential copies.
+3. Integrate issuance/atomic consumption/live checks/release with PostgreSQL;
+   preserve Redis GETDEL and fail closed on uncertain database outcomes.
+4. Exercise concurrent redemption, expiry/pruning, rollback and current socket/
+   voice/queue recovery. Verify additive migration and independent API instances.
+5. Publish source-pinned results, embedded current flow media and independent
+   reviews; merge only after normal CI/free-model review gates. Keep provider
+   checks in #64 open until performed on the actual selected service.
+
+## Validation
+
+- [ ] Real rollback fixture reproduces the original consumption/release gaps.
+- [ ] Specification/design reviewed; additive migration applies idempotently to
+      existing conversation history without exposing credentials.
+- [ ] Concurrent/restored history and audio tickets consume at most once across
+      API instances; wrong scope/Origin/purpose and uncertain storage fail closed.
+- [ ] Acknowledged release cannot be reversed by restoring its Redis grant;
+      expired/pruned authority never admits an old ticket or connection.
+- [ ] Actual sockets recover with fresh tickets/history; voice ownership remains
+      singular and no new real inference is required.
+- [ ] Terminal-job replay does not rerun inference; acknowledged-job loss reaches
+      bounded explicit interruption and normal user retry remains available.
+- [ ] Relevant storage/API/worker/realtime/browser/privacy gates pass, exact-head
+      reviews and required CI pass, and media/receipts preserve external limits.
+
+## Risks / unknowns
+
+- Redis and PostgreSQL are not one transaction: orphaned issuance or consumed
+  tickets on failure must fail closed, with fresh-ticket recovery.
+- This ledger does not survive a rollback of PostgreSQL itself; that requires an
+  isolated restore/cutover and fresh transport state.
+- Actual Aiven settings/CA, BullMQ compatibility and backup power-on behavior are
+  unverified. Local rollback evidence must not be called provider acceptance.
+
+## Notes
+
+Started from merged main `1a2870948e560a07223afc0e12f8e79f059d08e8` after PR #62.
+PR #63 remains a conditional research draft; no hosted configuration is selected
+by this local feature. No owner credentials, old Convex data or cloud resources
+are required.
+
+## Follow-ups
+
+Tracked as #64 managed-service compatibility and #24/#26 deployed acceptance.
