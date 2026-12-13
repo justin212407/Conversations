@@ -54,6 +54,6 @@ export async function checkDatabaseSchema(pool: Pool): Promise<void> {
   )
     throw new Error("Database migrations are pending")
   await pool.query(
-    "SELECT a.id, c.id, m.id, o.id, h.id, f.id, vs.id, va.id FROM accounts a, conversations c, messages m, operations o, handoffs h, finalized_deliveries f, voice_sessions vs, voice_activities va LIMIT 0"
+    "SELECT a.id, c.id, m.id, o.id, h.id, f.id, vs.id, va.id, tt.id FROM accounts a, conversations c, messages m, operations o, handoffs h, finalized_deliveries f, voice_sessions vs, voice_activities va, transport_tickets tt LIMIT 0"
   )
 }

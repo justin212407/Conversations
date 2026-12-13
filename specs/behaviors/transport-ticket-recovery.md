@@ -39,6 +39,12 @@ unusable even after pruning. Issuance and redemption fail closed when PostgreSQL
 is unavailable. The public REST/WebSocket contract and privacy boundaries remain
 unchanged.
 
+Apply the additive migration before admission and retire API versions that still
+trust Redis alone before enabling snapshot-backed recovery. Pre-ledger tickets
+and grants fail closed and require fresh issuance. Mixed old/new API versions or
+rollback to an unfenced API do not establish this guarantee; stop admission and
+use an isolated transport cutover rather than reactivating old grant state.
+
 ## Queue loss and replay
 
 Redis recovery does not change durable operation identities or execution tokens.

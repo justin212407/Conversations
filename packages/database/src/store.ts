@@ -17,6 +17,7 @@ import {
 } from "./commands.js"
 import { ConversationHistory } from "./history.js"
 import { VoiceSessions } from "./voice.js"
+import { TransportTickets } from "./transport.js"
 import { DurableHandoff } from "./handoff.js"
 import { appendEvent, messageData } from "./events.js"
 import {
@@ -40,12 +41,14 @@ export type NewMessage = Pick<
 export class ConversationStore {
   private readonly db: Database
   readonly voice: VoiceSessions
+  readonly transport: TransportTickets
   readonly commands: ConversationCommands
   readonly history: ConversationHistory
   readonly handoff: DurableHandoff
   constructor(pool: Pool) {
     this.db = new ApplicationDatabase(pool)
     this.voice = new VoiceSessions(this.db)
+    this.transport = new TransportTickets(this.db)
     this.commands = new ConversationCommands(this.db)
     this.history = new ConversationHistory(this.db)
     this.handoff = new DurableHandoff(this.db)
