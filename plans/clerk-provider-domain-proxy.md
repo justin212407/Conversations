@@ -40,14 +40,14 @@ independent and not adopted here.
 
 ## Validation
 
-- [ ] Specification/design accepted; no provider/topology or credential policy
+- [x] Specification/design accepted; no provider/topology or credential policy
       is silently changed by the optional matcher seam.
-- [ ] Pinned Next matcher reproduces the missed asset before the fix and passes
+- [x] Pinned Next matcher reproduces the missed asset before the fix and passes
       exact namespace, query and normal-route/static boundaries afterward.
-- [ ] Clerk protection callback/public auth routes remain unchanged, forwarding
+- [x] Clerk protection callback/public auth routes remain unchanged, forwarding
       stays in the pinned SDK, and no secret/development fallback is added.
-- [ ] Relevant web checks/build and existing auth/privacy behavior pass.
-- [ ] Runtime/operator documentation separates local readiness from real proxy,
+- [x] Relevant web checks/build and existing auth/privacy behavior pass.
+- [x] Runtime/operator documentation separates local readiness from real proxy,
       personal sign-in and deployed release acceptance.
 - [ ] PR embeds scoped screenshots/silent flow; exact independent/free-model
       review and required CI gate normal merge; actual receipt stays truthful.
@@ -67,6 +67,14 @@ Starts after actual PR67 normal merge ca86a8dc4ade5d08cb2994c9562ffd1a3ea8dbc6.
 The Vercel Hobby project has no deployment. Original Clerk application remains;
 its new production keys are locally retained/backend-validated, not supplied to
 this worktree or tests. No new card/paid plan/Marketplace identity application.
+
+Implementation checkpoint: the actual Next matcher first reports two passing
+groups and one failing Clerk JavaScript assertion. The literal namespace corrects
+all three groups without changing the authentication callback. Full web unit
+suite 47/47, lint/typecheck and synthetic production build pass; 37 static assets
+contain no server-secret canary and the compiled proxy matcher enforces the exact
+boundary. No owner credentials, network request or real production sign-in is
+needed for those tests. Publication and exact-head gates remain pending.
 
 ## Follow-ups
 
