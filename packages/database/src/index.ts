@@ -21,3 +21,9 @@ export {
 export { type Operation, admission } from "./commands.js"
 
 export { VoiceSessions, type VoiceResponseProof } from "./voice.js"
+export {
+  MAX_DATABASE_CA_BYTES,
+  parseDatabaseCaCert,
+  databasePoolOptions,
+  createDatabasePool,
+} from "./pool.js"

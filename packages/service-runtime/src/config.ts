@@ -52,6 +52,7 @@ const envSchema = z.object({
     return db === "" || /^\d+$/.test(db)
   }, "must contain a nonnegative database number"),
   DATABASE_URL: address(["postgres:", "postgresql:"]).optional(),
+  DATABASE_CA_CERT: optionalNonEmpty,
   HEALTH_TIMEOUT_MS: z.coerce.number().int().min(100).max(10000).default(1500),
   SHUTDOWN_TIMEOUT_MS: z.coerce
     .number()
@@ -177,6 +178,14 @@ export function loadConfig(
       throw new Error(
         "Invalid service configuration: OBSERVABILITY_OTLP_AUTHORIZATION"
       )
+  }
+  if (service === "realtime") {
+    return {
+      ...parsed.data,
+      DATABASE_URL: undefined,
+      DATABASE_CA_CERT: undefined,
+      service,
+    }
   }
   return { ...parsed.data, service }
 }

@@ -287,3 +287,31 @@ test("patched database URL normalization and strict transport guards coexist", (
     /Invalid realtime service configuration/
   )
 })
+
+test("realtime config strips DATABASE_URL and DATABASE_CA_CERT, and createResources fails closed when DATABASE_CA_CERT lacks an injected pool", async () => {
+  const { createResources } = await import("../src/resources.js")
+  const rt = loadConfig("realtime", {
+    NODE_ENV: "test",
+    REDIS_URL: "redis://127.0.0.1:6379",
+    DATABASE_URL: "postgresql://secret:pass@127.0.0.1:5432/app",
+    DATABASE_CA_CERT:
+      "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----",
+  })
+  assert.equal(rt.DATABASE_URL, undefined)
+  assert.equal(rt.DATABASE_CA_CERT, undefined)
+
+  const apiCfg = loadConfig("api", {
+    NODE_ENV: "test",
+    REDIS_URL: "redis://127.0.0.1:6379",
+    DATABASE_URL: "postgresql://secret:pass@127.0.0.1:5432/app",
+    DATABASE_CA_CERT:
+      "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----",
+  })
+  assert.ok(apiCfg.DATABASE_CA_CERT)
+  assert.throws(
+    () => createResources(apiCfg),
+    (error) =>
+      error instanceof Error &&
+      error.message === "Invalid service configuration: DATABASE_CA_CERT"
+  )
+})
