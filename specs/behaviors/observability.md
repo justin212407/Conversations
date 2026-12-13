@@ -56,6 +56,12 @@ A reproducible isolated verification uses real HTTP, durable storage, Redis/queu
 
 ## Security configuration
 
+Deployments may separate public application traffic from private operational
+routes using the opt-in [operational listener contract](operational-listeners.md).
+This keeps the same process metrics/readiness and existing authorization, with
+one resource/shutdown owner. It does not create a trusted network or replace the
+production transport checks below.
+
 Existing real Clerk verification, ownership, one-use tickets, exact CORS/Origin allowlists, bounded input/control frames and parameterized database writes remain mandatory. Telemetry never adds an authentication bypass or a transcript/debug endpoint. Request failures and socket rejection keep the safe common error behavior.
 
 Development explicitly permits local HTTP/WS origins and loopback collector access. Production requires explicit HTTPS frontend origins and WSS public socket URLs; wildcard/credential-bearing origins remain invalid. Internal realtime-to-API transport requires HTTPS in production unless an explicit server-only trusted-private-network option permits HTTP behind the deployment's private boundary. Public TLS termination and trusted-proxy settings must be documented; arbitrary forwarded headers are not trusted by default. Production collector transport requires HTTPS or an explicit private-network allowance. URLs carrying credentials/query/fragment are rejected. These validations do not claim a certificate, proxy or cloud deployment exists.
