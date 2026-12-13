@@ -46,7 +46,7 @@ Coordinate local Compose and deployed verification with the work that owns those
 - Routine product commands now exclude `widget`, `@workspace/backend`, and `@workspace/math`, and automated tests guard that graph; callers invoking unfiltered `turbo` directly still need explicit filters.
 - Shared UI (`@workspace/ui`) retains 23 inherited typecheck diagnostics across 9 unused component files and 6 lint warnings, and `apps/widget` retains 13 inherited lint warnings; none of these are reported as passes.
 - A production rollback needs a compatible release that preserves writes already admitted by PostgreSQL.
-- Local Compose PostgreSQL migration, empty-history, restart, backup/restore, and compatible-revision rollback rehearsals passed using synthetic RS256 backend auth and `TEXT_PROVIDER=deterministic` (see [local operations](../docs/local-operations.md)); owner-configured local frontend sign-in and deployed production cutover criteria remain open pending subsequent execution evidence.
+- Local Compose PostgreSQL migration, empty-history, restart, backup/restore, and compatible-revision rollback rehearsals passed using synthetic RS256 backend auth and `TEXT_PROVIDER=deterministic` (see [local operations](../docs/local-operations.md)). The [owner frontend rehearsal](../docs/owner-compose-verification.md) also verifies real Clerk sign-in and exact durable history through all four application restarts. Deployed production cutover criteria remain open.
 
 ## Notes
 
