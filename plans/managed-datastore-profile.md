@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+pr: 72
 depends: [redis-snapshot-fencing, authenticated-diagnostics]
 specs:
   - specs/behaviors/managed-datastore-profile.md
@@ -29,11 +30,11 @@ Keep Railway internal realtime-to-API transport distinct, keep realtime database
 
 ## Validation
 
-- [ ] Specification and plan reviewed and accepted before implementation.
-- [ ] `DATABASE_CA_CERT` validates X.509 PEM strictly, rejects insecure `sslmode`/`ssl` downgrades and conflicting `sslrootcert`, and reports field-name-only errors without leaking URL passwords or PEM bytes.
-- [ ] Real TLS tests pass for matching-hostname verification and reject both wrong CA and wrong hostname across runtime and migrator entrypoints; realtime remains database-free.
-- [ ] `docs/observability.md` explicitly reconciles the authenticated public managed-TLS datastore profile, records Free-tier limitations honestly, documents explicit Valkey backup loss / fail-closed / isolated-restore semantics, and keeps internal Railway transport distinct.
-- [ ] Service builds, typechecks, lint, unit/integration suites, and Linux gates pass on exact source.
+- [x] Specification and plan reviewed and accepted before implementation.
+- [x] `DATABASE_CA_CERT` validates X.509 PEM strictly, rejects insecure `sslmode`/`ssl` downgrades and conflicting `sslrootcert`, and reports field-name-only errors without leaking URL passwords or PEM bytes.
+- [x] Real TLS tests pass for matching-hostname verification and reject both wrong CA and wrong hostname across runtime and migrator entrypoints; realtime remains database-free.
+- [x] `docs/observability.md` explicitly reconciles the authenticated public managed-TLS datastore profile, records Free-tier limitations honestly, documents explicit Valkey backup loss / fail-closed / isolated-restore semantics, and keeps internal Railway transport distinct.
+- [x] Service builds, typechecks, lint, unit/integration suites, and Linux gates pass on exact source.
 - [ ] PR media, independent/free-model reviews, and required exact-head checks gate normal merge and `#64` tracker reconciliation.
 
 ## Risks / unknowns
@@ -44,6 +45,8 @@ Keep Railway internal realtime-to-API transport distinct, keep realtime database
 ## Notes
 
 Sequenced cleanly after merged PR #71 (`63359126c8c2d0cad2c2ab2470e5a7c7608fd78b`) to avoid overlapping edits to `packages/service-runtime/src/config.ts` and `docs/observability.md`.
+Functional commit `edff8ddd353e5d604cb9e5d09688eca1ba525e37` passed independent Spec (`PASS`), Standards (`PASS`), and separate free Command Code (`APPROVE`) reviews, full native `pnpm services:test` (402/402), build/typecheck/lint/gate-lint, read-only no-volume Aiven Free PostgreSQL 18.7 `SELECT 1` verification, and hosted Linux CI run `49159301575` (`dependencies`, `foundation`, `frontend`).
+The final validation item remains unchecked in this pre-merge closeout commit until exact-head closeout reviews, final hosted CI, and normal merge complete; `#24`, `#26`, and `#15` (and permanent Railway Free verification) remain explicitly open pending actual hosted deployment and operator verification receipts.
 
 ## Follow-ups
 
