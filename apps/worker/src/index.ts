@@ -1,5 +1,9 @@
 import { Worker } from "bullmq"
-import { ConversationStore, checkDatabaseSchema } from "@conversations/database"
+import {
+  ConversationStore,
+  checkDatabaseSchema,
+  createDatabasePool,
+} from "@conversations/database"
 import { loadTextConfig, createTextProvider } from "./text-config.js"
 import { createTextRuntime } from "./text-runtime.js"
 import {
@@ -22,6 +26,7 @@ async function main() {
   const config = loadConfig("worker")
   const diagnostics = new Diagnostics(config)
   let resources: ReturnType<typeof createResources> | undefined
+  let postgres: ReturnType<typeof createDatabasePool> | undefined
   let text: ReturnType<typeof createTextRuntime> | undefined
   let worker: Worker<ProbeJob, ProbeResult> | undefined
   let app: ReturnType<typeof createHealthServer> | undefined
@@ -29,7 +34,17 @@ async function main() {
   try {
     const textConfig = loadTextConfig()
     const provider = createTextProvider(textConfig)
-    resources = createResources(config)
+    postgres = createDatabasePool(
+      config.DATABASE_URL!,
+      config.DATABASE_CA_CERT,
+      {
+        max: 5,
+        connectionTimeoutMillis: config.HEALTH_TIMEOUT_MS,
+        query_timeout: config.HEALTH_TIMEOUT_MS,
+        idleTimeoutMillis: 10000,
+      }
+    )
+    resources = createResources(config, { postgres })
     if (!resources.postgres) throw new Error("Worker persistence unavailable")
     text = createTextRuntime({
       store: new ConversationStore(resources.postgres),
@@ -112,7 +127,8 @@ async function main() {
         await app.close().catch(() => {})
       } else {
         await Promise.allSettled([worker?.close(true), text?.close()])
-        await resources?.close().catch(() => {})
+        if (resources) await resources.close().catch(() => {})
+        else await postgres?.end().catch(() => {})
       }
     }
     await diagnostics.shutdown({ flush: false }).catch(() => {})

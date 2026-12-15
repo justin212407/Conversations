@@ -7,7 +7,11 @@ import {
   loadRealtimeConfig,
   loadVoiceConfig,
 } from "@conversations/service-runtime"
-import { checkDatabaseSchema, ConversationStore } from "@conversations/database"
+import {
+  checkDatabaseSchema,
+  ConversationStore,
+  createDatabasePool,
+} from "@conversations/database"
 import { createGeminiVoiceProvider } from "@conversations/voice-provider"
 import { createVoiceRelay } from "./voice.js"
 import { createApi } from "./app.js"
@@ -18,6 +22,7 @@ async function main() {
   const config = loadConfig("api")
   const diagnostics = new Diagnostics(config)
   let resources: ReturnType<typeof createResources> | undefined
+  let postgres: ReturnType<typeof createDatabasePool> | undefined
   let relay: ReturnType<typeof createEventRelay> | undefined
   let voice: ReturnType<typeof createVoiceRelay> | undefined
   let app: ReturnType<typeof createApi> | undefined
@@ -26,7 +31,17 @@ async function main() {
     const auth = loadAuthConfig()
     const realtimeConfig = loadRealtimeConfig()
     const voiceConfig = loadVoiceConfig()
-    resources = createResources(config)
+    postgres = createDatabasePool(
+      config.DATABASE_URL!,
+      config.DATABASE_CA_CERT,
+      {
+        max: 5,
+        connectionTimeoutMillis: config.HEALTH_TIMEOUT_MS,
+        query_timeout: config.HEALTH_TIMEOUT_MS,
+        idleTimeoutMillis: 10000,
+      }
+    )
+    resources = createResources(config, { postgres })
     const pool = resources.postgres
     if (!pool) throw new Error("Database resource unavailable")
     resources.dependencies.push({
@@ -85,7 +100,8 @@ async function main() {
       } else {
         relay?.stop()
         await Promise.allSettled([voice?.close(), relay?.close()])
-        await resources?.close().catch(() => {})
+        if (resources) await resources.close().catch(() => {})
+        else await postgres?.end().catch(() => {})
       }
     }
     await diagnostics.shutdown({ flush: false }).catch(() => {})

@@ -5,8 +5,24 @@ import { redisConnectionOptions } from "./config.js"
 import type { Resources, Dependency } from "./health.js"
 
 export function createResources(
-  config: ServiceConfig
+  config: ServiceConfig,
+  options: { postgres?: pg.Pool } = {}
 ): Resources & { postgres?: pg.Pool; redis: Redis } {
+  const pool =
+    config.service === "realtime"
+      ? undefined
+      : (options.postgres ??
+        (() => {
+          if (config.DATABASE_CA_CERT)
+            throw new Error("Invalid service configuration: DATABASE_CA_CERT")
+          return new pg.Pool({
+            connectionString: config.DATABASE_URL,
+            max: 5,
+            connectionTimeoutMillis: config.HEALTH_TIMEOUT_MS,
+            query_timeout: config.HEALTH_TIMEOUT_MS,
+            idleTimeoutMillis: 10000,
+          })
+        })())
   const redis = new Redis({
     ...redisConnectionOptions(config.REDIS_URL),
     lazyConnect: true,
@@ -22,16 +38,6 @@ export function createResources(
   const dependencies: Dependency[] = [
     { name: "redis", check: () => redis.ping() },
   ]
-  const pool =
-    config.service !== "realtime"
-      ? new pg.Pool({
-          connectionString: config.DATABASE_URL,
-          max: 5,
-          connectionTimeoutMillis: config.HEALTH_TIMEOUT_MS,
-          query_timeout: config.HEALTH_TIMEOUT_MS,
-          idleTimeoutMillis: 10000,
-        })
-      : undefined
   pool?.on("error", () => {})
   if (pool)
     dependencies.push({ name: "postgres", check: () => pool.query("SELECT 1") })
