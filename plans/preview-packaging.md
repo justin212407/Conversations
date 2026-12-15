@@ -1,6 +1,6 @@
 ---
 status: in-progress
-depends: [clerk-provider-domain, managed-datastore-profile]
+depends: [clerk-provider-domain-proxy, managed-datastore-profile]
 specs:
   - specs/behaviors/clerk-provider-domain.md
 issues: [26, 24]
@@ -23,8 +23,8 @@ Resolve two concrete hosted deployment blockers discovered during pre-deploy ins
 
 1. Update `specs/behaviors/clerk-provider-domain.md`, `docs/deployment-readiness.md`, and this plan before code.
 2. Add `Dockerfile.services` matching `Dockerfile`'s `base` and `services` instructions verbatim (`node:22-bookworm-slim`, `pnpm@10.4.1`, `pnpm install --frozen-lockfile`, `pnpm --filter '@conversations/*' -r build`, `ENV NODE_ENV=production HOST=0.0.0.0`, `USER node`, `CMD ["node", "apps/api/dist/index.js"]`), excluding `apps/web`, `apps/widget`, `packages/backend`, and all secrets/build ARGs.
-3. Extend `scripts/test/deployment-packaging.test.mjs` to assert instruction parity between `Dockerfile`'s `services` stage and `Dockerfile.services` plus non-root, production-env, and secret/package exclusion checks.
-4. Update `apps/api/src/auth.ts` so `loadAuthConfig` accepts `issuer === url.origin || issuer === `${url.origin}/__clerk`` (with `url.protocol === "https:"`, no credentials, no search/hash), and add positive/negative unit and real-JWT tests in `apps/api/test/identity.test.mjs`.
+3. Extend `scripts/test/deployment-packaging.test.mjs` to assert exact instruction parity on both `base` and `services` stages between `Dockerfile` and `Dockerfile.services`, plus zero build ARGs, non-root `USER node`, `NODE_ENV=production`, and secret/package exclusion checks.
+4. Update `apps/api/src/auth.ts` so `loadAuthConfig` accepts `issuer === url.origin || issuer === url.origin + "/__clerk"` (with `url.protocol === "https:"`, no credentials, no search/hash), and add positive/negative unit and real-JWT tests in `apps/api/test/identity.test.mjs`.
 5. Run builds, typechecks, lint, native tests, Linux gate tests, independent Spec/Standards reviews, separate free Command Code review, and hosted CI on exact head before normal merge.
 
 ## Validation
