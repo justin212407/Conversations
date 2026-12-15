@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+pr: 73
 depends: [clerk-provider-domain-proxy, managed-datastore-profile]
 specs:
   - specs/behaviors/clerk-provider-domain.md
@@ -29,10 +30,10 @@ Resolve two concrete hosted deployment blockers discovered during pre-deploy ins
 
 ## Validation
 
-- [ ] Specification and plan reviewed and accepted before implementation.
-- [ ] `Dockerfile.services` matches `Dockerfile`'s `services` stage verbatim, excludes frontend/widget/legacy packages and secrets, and passes static packaging tests while `Dockerfile` keeps `web` as its final stage.
-- [ ] `loadAuthConfig` and `authenticateBearer` accept an exact HTTPS `/__clerk` proxy issuer, reject malformed/trailing-slash/extra-path/query/fragment/HTTP/credential variants, and enforce exact `claims.iss === config.issuer`.
-- [ ] Service builds, typechecks, lint, unit/integration tests, and packaging/gate tests pass on exact source.
+- [x] Specification and plan reviewed and accepted before implementation.
+- [x] `Dockerfile.services` matches `Dockerfile`'s `services` stage verbatim, excludes frontend/widget/legacy packages and secrets, and passes static packaging tests while `Dockerfile` keeps `web` as its final stage.
+- [x] `loadAuthConfig` and `authenticateBearer` accept an exact HTTPS `/__clerk` proxy issuer, reject malformed/trailing-slash/extra-path/query/fragment/HTTP/credential variants, and enforce exact `claims.iss === config.issuer`.
+- [x] Service builds, typechecks, lint, unit/integration tests, and packaging/gate tests pass on exact source.
 - [ ] PR media, independent/free-model reviews, and required exact-head checks gate normal merge.
 
 ## Risks / unknowns
@@ -43,6 +44,8 @@ Resolve two concrete hosted deployment blockers discovered during pre-deploy ins
 ## Notes
 
 Sequenced after merged PR #72 (`af490ea4c43033070eddf1d19e86af07d5406d30`) ahead of the cardless `$0` Railway Trial preview + Vercel Hobby deployment rehearsal.
+Functional commit `cafe2dbccd41d75cccfd034dab8f13d3d4e58b08` passed build/typecheck/lint/gate-lint, `scripts/test/deployment-packaging.test.mjs` (7/7), `apps/api/test/identity.test.mjs` (6/6), real local Docker image build verification of `Dockerfile.services` (`USER node`, Node 22, all 4 dist entrypoints present, web/widget/backend excluded), independent Spec (`PASS`), independent Standards (`PASS`), and separate free Command Code (`APPROVE`).
+The final validation item remains unchecked in this pre-merge closeout commit until exact-head closeout reviews, final hosted CI, and normal merge complete; `#26`, `#24`, `#15`, and permanent Railway Free verification remain explicitly open pending actual hosted deployment and operator verification receipts.
 
 ## Follow-ups
 
