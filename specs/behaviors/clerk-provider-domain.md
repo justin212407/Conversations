@@ -34,6 +34,9 @@ cleanup, ownership, token refresh and durable conversation recovery. No fixture
 flag, shared-domain hostname or proxy response replaces backend issuer, session,
 Origin/authorized-party and account checks. Existing Convex data is untouched.
 
+Because a provider-domain proxy instance issues session JWTs with the exact proxy Frontend API URL (`https://<provider-host>/__clerk`), backend authentication configuration (`CLERK_JWT_ISSUER_DOMAIN`) accepts either an exact HTTPS origin (`https://<host>`) or an exact HTTPS `/__clerk` proxy issuer (`https://<host>/__clerk`).
+Trailing slashes, additional path segments, other paths, query strings, fragments, embedded credentials, and non-HTTPS schemes remain rejected, and runtime JWT verification still requires exact equality between `claims.iss` and the configured issuer.
+
 ## Verification and deployment boundary
 
 Verify the actual pinned Next middleware matcher against proxy JavaScript paths,

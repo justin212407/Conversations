@@ -330,3 +330,60 @@ test(".dockerignore excludes environment files and private working artifacts", (
     )
   }
 })
+
+test("Dockerfile.services mirrors Dockerfile base and services stages verbatim without secrets or web packages", () => {
+  const rootParsed = parseDockerfileStages(readRepoFile("Dockerfile"))
+  const servicesParsed = parseDockerfileStages(
+    readRepoFile("Dockerfile.services")
+  )
+
+  assert.deepEqual(
+    servicesParsed.globalArgs,
+    [],
+    "Dockerfile.services must not declare global build ARGs"
+  )
+  assert.deepEqual(
+    servicesParsed.stages.map((stage) => stage.name),
+    ["base", "services"]
+  )
+
+  const rootBase = findStage(rootParsed.stages, "base")
+  const rootServices = findStage(rootParsed.stages, "services")
+  const standaloneBase = findStage(servicesParsed.stages, "base")
+  const standaloneServices = findStage(servicesParsed.stages, "services")
+
+  assert.equal(standaloneBase.from, rootBase.from)
+  assert.deepEqual(standaloneBase.instructions, rootBase.instructions)
+  assert.equal(standaloneServices.from, rootServices.from)
+  assert.deepEqual(standaloneServices.instructions, rootServices.instructions)
+
+  const servicesEnv = envMap(standaloneServices)
+  assert.equal(servicesEnv.get("NODE_ENV"), "production")
+  assert.equal(servicesEnv.get("HOST"), "0.0.0.0")
+  assert.equal(lastUser(standaloneServices), "node")
+
+  for (const stage of servicesParsed.stages) {
+    assert.deepEqual(
+      parseAssignments(stage.instructions, "ARG"),
+      [],
+      `Dockerfile.services stage "${stage.name}" must not declare build ARGs`
+    )
+    const declaredNames = parseAssignments(stage.instructions, "ENV").map(
+      (entry) => entry.name
+    )
+    for (const secret of FORBIDDEN_SECRET_NAMES) {
+      assert.ok(
+        !declaredNames.includes(secret),
+        `Dockerfile.services stage "${stage.name}" must never declare secret "${secret}"`
+      )
+    }
+    for (const copy of stage.instructions.filter(
+      (instruction) => instruction.keyword === "COPY"
+    )) {
+      assert.doesNotMatch(copy.value, /(?:^|\s)\.\s+\.(?:$|\s)/)
+      assert.doesNotMatch(copy.value, /apps\/web/)
+      assert.doesNotMatch(copy.value, /apps\/widget/)
+      assert.doesNotMatch(copy.value, /packages\/backend/)
+    }
+  }
+})

@@ -41,7 +41,7 @@ export function loadAuthConfig(
     const url = new URL(issuer)
     if (
       url.protocol !== "https:" ||
-      url.origin !== issuer ||
+      (url.origin !== issuer && `${url.origin}/__clerk` !== issuer) ||
       url.username ||
       url.password
     )
