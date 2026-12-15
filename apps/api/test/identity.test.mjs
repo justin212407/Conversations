@@ -319,3 +319,75 @@ test("production authorized parties require explicit HTTPS origins", () => {
     })
   )
 })
+
+test("provider-domain /__clerk proxy issuer is accepted strictly and enforced on JWT verification", async () => {
+  const proxyOrigin = "https://workspace.example"
+  const proxyIssuer = `${proxyOrigin}/__clerk`
+  const base = {
+    NODE_ENV: "production",
+    CLERK_SECRET_KEY: "fixture-only-secret",
+    CLERK_AUTHORIZED_PARTIES: proxyOrigin,
+  }
+  const config = loadAuthConfig({
+    ...base,
+    CLERK_JWT_ISSUER_DOMAIN: proxyIssuer,
+  })
+  assert.equal(config.issuer, proxyIssuer)
+
+  for (const invalidIssuer of [
+    `${proxyIssuer}/`,
+    `${proxyIssuer}/extra`,
+    `${proxyOrigin}/other`,
+    `${proxyIssuer}?x=1`,
+    `${proxyIssuer}?`,
+    `${proxyIssuer}#frag`,
+    `${proxyIssuer}#`,
+    `${proxyOrigin}/__CLERK`,
+    `https://user:pass@workspace.example/__clerk`,
+    `http://workspace.example/__clerk`,
+    `https://workspace.example:443/__clerk`,
+  ]) {
+    assert.throws(
+      () =>
+        loadAuthConfig({
+          ...base,
+          CLERK_JWT_ISSUER_DOMAIN: invalidIssuer,
+        }),
+      /Invalid authentication configuration/,
+      `Expected issuer "${invalidIssuer}" to be rejected`
+    )
+  }
+
+  const keys = await generateKeyPair("RS256")
+  const proxyAuthConfig = {
+    issuer: proxyIssuer,
+    authorizedParties: [proxyOrigin],
+    jwtKey: await exportSPKI(keys.publicKey),
+  }
+  const now = Math.floor(Date.now() / 1000)
+  const sign = (iss) =>
+    new SignJWT({
+      sub: "user_proxy_fixture",
+      sid: "sess_proxy_fixture",
+      sts: "active",
+      azp: proxyOrigin,
+      iss,
+      iat: now,
+      nbf: now - 1,
+      exp: now + 60,
+    })
+      .setProtectedHeader({ alg: "RS256", typ: "JWT", kid: "proxy-fixture-key" })
+      .sign(keys.privateKey)
+
+  const matchingToken = await sign(proxyIssuer)
+  assert.equal(
+    await authenticateBearer(`Bearer ${matchingToken}`, proxyAuthConfig),
+    "user_proxy_fixture"
+  )
+
+  const originOnlyToken = await sign(proxyOrigin)
+  await assert.rejects(
+    () => authenticateBearer(`Bearer ${originOnlyToken}`, proxyAuthConfig),
+    /Authentication required/
+  )
+})
