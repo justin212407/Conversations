@@ -50,4 +50,4 @@ The final validation item remains unchecked in this pre-merge closeout commit un
 
 ## Follow-ups
 
-Tracked as `#26`/`#24`: dedicated fresh Aiven application database creation, least-privilege role split, explicit 6-migration execution, deployed strict-TLS verification against Aiven, and isolated restore rehearsal.
+Tracked as `#26`, `#24`, and `#15` (all remaining open, along with permanent Railway Free verification, pending actual hosted deployment and operator verification receipts): dedicated fresh Aiven application database creation, least-privilege role split, explicit 6-migration execution, deployed strict-TLS verification against Aiven, and isolated restore rehearsal.
