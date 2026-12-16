@@ -49,6 +49,7 @@ async function main() {
       redisUrl: config.REDIS_URL,
       config: realtimeConfig,
       diagnostics,
+      healthTimeoutMs: config.HEALTH_TIMEOUT_MS,
     })
     handedToServer = true
     await startService(app, config)
