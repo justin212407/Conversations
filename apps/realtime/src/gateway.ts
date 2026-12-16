@@ -62,15 +62,17 @@ export function createGateway(options: {
   redisUrl: string
   config: RealtimeConfig
   diagnostics?: Diagnostics
+  healthTimeoutMs?: number
 }) {
   const { config } = options
+  const healthTimeoutMs = options.healthTimeoutMs ?? 1500
   const subscriber = new Redis({
     ...redisConnectionOptions(options.redisUrl),
     lazyConnect: true,
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,
-    connectTimeout: 1500,
-    commandTimeout: 1500,
+    connectTimeout: healthTimeoutMs,
+    commandTimeout: healthTimeoutMs,
     autoResubscribe: false,
     connectionName: config.REALTIME_REDIS_PREFIX + "-subscriber",
   })
@@ -101,7 +103,7 @@ export function createGateway(options: {
         },
         body: JSON.stringify(body),
         redirect: "error",
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.timeout(config.REALTIME_API_TIMEOUT_MS),
       }
     )
     if (!response.ok) throw new AccessFailure(response.status)
@@ -538,7 +540,7 @@ export function createGateway(options: {
         throw new Error("Realtime unavailable")
       const response = await fetch(config.REALTIME_API_URL + "/health/ready", {
         redirect: "error",
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(healthTimeoutMs),
       })
       if (!response.ok) throw new Error("Authorization service unavailable")
     },

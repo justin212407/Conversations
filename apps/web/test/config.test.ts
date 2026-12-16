@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import { test } from "node:test"
 import { workspaceApiOrigin } from "../modules/workspace/config"
 
@@ -96,5 +97,22 @@ test("unrecognized modes cannot enable the development fallback or HTTP exceptio
   assert.equal(
     workspaceApiOrigin("https://api.fixture", "unknown"),
     "https://api.fixture"
+  )
+})
+
+test("root layout and UI theme wire --font-geist-sans with a sans-serif fallback", () => {
+  const layout = fs.readFileSync(
+    new URL("../app/layout.tsx", import.meta.url),
+    "utf8"
+  )
+  const globals = fs.readFileSync(
+    new URL("../../../packages/ui/src/styles/globals.css", import.meta.url),
+    "utf8"
+  )
+  assert.match(layout, /variable:\s*["']--font-geist-sans["']/)
+  assert.doesNotMatch(globals, /--font-sans:\s*var\(--font-sans\)/)
+  assert.match(
+    globals,
+    /--font-sans:\s*var\(\s*--font-geist-sans,\s*[\s\S]*?sans-serif\s*\)/
   )
 })

@@ -36,6 +36,12 @@ export function loadRealtimeConfig(env: NodeJS.ProcessEnv = process.env) {
       .min(1000)
       .max(30000)
       .default(15000),
+    REALTIME_API_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(10000)
+      .default(5000),
   })
   const result = schema.safeParse(env)
   if (!result.success)

@@ -236,3 +236,30 @@ test("backend transport policies still require the correct protocols and paths",
     })
   )
 })
+
+test("REALTIME_API_TIMEOUT_MS defaults to 5000ms and enforces integer bounds", () => {
+  assert.equal(
+    loadRealtimeConfig({ ...realtime }).REALTIME_API_TIMEOUT_MS,
+    5000
+  )
+  assert.equal(
+    loadRealtimeConfig({ ...realtime, REALTIME_API_TIMEOUT_MS: "100" })
+      .REALTIME_API_TIMEOUT_MS,
+    100
+  )
+  assert.equal(
+    loadRealtimeConfig({ ...realtime, REALTIME_API_TIMEOUT_MS: "10000" })
+      .REALTIME_API_TIMEOUT_MS,
+    10000
+  )
+  for (const invalid of ["99", "10001", "0", "-5", "1500.5", "not-a-number"]) {
+    assert.throws(
+      () =>
+        loadRealtimeConfig({
+          ...realtime,
+          REALTIME_API_TIMEOUT_MS: invalid,
+        }),
+      /Invalid realtime configuration: REALTIME_API_TIMEOUT_MS/
+    )
+  }
+})
