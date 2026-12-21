@@ -44,16 +44,16 @@ paused preview, or complete production acceptance.
 
 ## Validation
 
-- [ ] Preview evidence distinguishes the December 15 rehearsal from December 16
+- [x] Preview evidence distinguishes the December 15 rehearsal from December 16
       fixes and pause, with source revisions and public media references.
-- [ ] Voice evidence explicitly records failed transcription, zero output audio,
+- [x] Voice evidence explicitly records failed transcription, zero output audio,
       and missing playback acknowledgement; successful deployed durable voice
       and the owner's physical microphone/hearing check remain pending.
-- [ ] Hosting research records the measured recurring-Free shortfall and labels
+- [x] Hosting research records measured usage, corrected current Free terms and actual entitlement uncertainty and labels
       the paused preview and old quota observations by date.
-- [ ] Runbook covers migration-first admission, service-specific secret scopes,
+- [x] Runbook covers migration-first admission, service-specific secret scopes,
       private/public ports, bounded resume/pause, rollback and isolated restore.
-- [ ] README and unfinished plans link current evidence without reopening frozen
+- [x] README and unfinished plans link current evidence without reopening frozen
       completed plans or claiming production completion.
 - [ ] Formatting, source/receipt checks, independent reviews, free-model review,
       and current PR metadata pass; media remains embedded and honestly labelled.
@@ -61,8 +61,9 @@ paused preview, or complete production acceptance.
 ## Risks / unknowns
 
 - Historical receipts do not prove current uptime, plan entitlement, or quota.
-- Railway's measured continuous-service cost exceeds its recurring Free credit;
-  another hosting route or a reviewed architecture/availability change is needed.
+- Railway's documented $5 allowance leaves only about $0.30 headroom against
+  the $4.70 forecast. Actual Free activation, sustained usage/cap behavior and
+  Free-region latency/private networking remain unverified.
 - The historical hosted voice probe failed, and retry behavior must be inspected
   separately before any runtime recovery change is proposed.
 
@@ -71,6 +72,20 @@ paused preview, or complete production acceptance.
 Baseline main: `42eb50b5fa0d803c1fac99652089f6c01f58afd6` (PR #74).
 Existing research draft: PR #63. No application or provider mutation is part of
 this reconciliation.
+
+Documentation implementation and scoped formatting/relative-link checks completed
+on December 21. Independent reviews, free-model review and public PR metadata
+refresh remain for the parent owner before closeout; this plan stays in-progress.
+The original December 16 media are retained without claiming a new acceptance run.
+
+Validation wording amended December 21 before closeout: the original plan assumed
+a current $1 recurring allowance. The December 21 primary-source recheck of the
+[Free plan](https://docs.railway.com/pricing/free-plan) and
+[December 4 changelog](https://railway.com/changelog/2026-12-04-free-plan-5-dollars)
+corrects that assumption to $5 recurring credit. The measured $4.70 forecast
+remains evidence with narrow headroom; actual project entitlement, sustained
+usage and Free-region/private-network behavior require verification. This correction does not
+claim the hosting gate is passed.
 
 ## Follow-ups
 

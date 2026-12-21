@@ -5,7 +5,7 @@ specs:
   - specs/behaviors/observability.md
   - specs/architecture.md
 awaits:
-  - "A reviewed deployed candidate with verified zero-charge hosting, domains, private-network boundaries and secret references."
+  - "An accepted sustainable no-payment release candidate and completed deployed voice evidence; the authorized Trial rehearsal provides partial security/diagnostic receipts only."
 issues: [24, 26]
 ---
 
@@ -37,6 +37,14 @@ This plan does not add instrumentation, change runtime behavior or claim deploye
 - [ ] Reviewed production receipts satisfy both remaining #24 criteria and link into #26 final acceptance.
 
 ## Notes
+
+Reconciliation, 2026-12-21: the December 15 Trial rehearsal verified public/private
+listeners, Origin/account/ticket boundaries, ingress/app redaction, five metric
+families, text tracing, voice failure tracing and OTLP outage/recovery. Those
+source-pinned [preview receipts](../docs/hosted-preview-evidence.md) remove the
+earlier lack of any hosted evidence; they do not prove sustainable production
+hosting or completed physical voice/context acceptance. Keep #24/#26/#15 open.
+The original investigation below remains historical.
 
 Base `39757767249e574fd7ba4ca3e25afaec3f209126`.
 CLI performed source reads only, with no builds, tests, Docker, provider calls, credentials, cloud operations or file edits.

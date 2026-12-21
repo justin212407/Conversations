@@ -1,14 +1,22 @@
 # Cardless free hosting proposal and preview baseline
 
-Research checked **2026-12-15**, rebased onto `main` `2d3ef41` after merged PRs [#65](https://github.com/justin212407/Conversations/pull/65), [#67](https://github.com/justin212407/Conversations/pull/67), [#69](https://github.com/justin212407/Conversations/pull/69), [#71](https://github.com/justin212407/Conversations/pull/71), [#72](https://github.com/justin212407/Conversations/pull/72), and [#73](https://github.com/justin212407/Conversations/pull/73).
+Evidence reconciled **2026-12-21** on `main` `42eb50b5`, including merged PRs [#71](https://github.com/justin212407/Conversations/pull/71), [#72](https://github.com/justin212407/Conversations/pull/72), [#73](https://github.com/justin212407/Conversations/pull/73), and [#74](https://github.com/justin212407/Conversations/pull/74).
+The initial hosting research and rehearsal below were recorded December 15; the longer cost window and backend pause were recorded December 16.
+The [preview evidence](hosted-preview-evidence.md) and [operations runbook](hosted-preview-operations.md) distinguish those historical results from pending release acceptance.
 **OCI is rejected by the owner's no-card requirement** because its signup requires payment verification and possible holds ([Oracle signup](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm)).
 **ClawCloud** is rejected because its older GitHub monthly-credit offer is invalidated by an official discontinuation notice.
 **Koyeb** and **Northflank** require verification/payment and are rejected.
 
 The owner's latest explicit decision is **"Prepare a $0 trial preview; keep Free verification open."**
-This authorizes preparing and rehearsing one card-free **$0 Railway Trial preview** sized to recurring-Free limits while keeping permanent Railway Free verification, owner physical microphone verification, and `#24`/`#26`/`#15` closure explicitly open.
+This authorized preparing and rehearsing one card-free **$0 Railway Trial preview**, with recurring-Free fit as a verification goal. Measurement recorded a $4.70/month forecast; actual recurring-plan entitlement and sustainable hosting, owner physical microphone verification, and `#24`/`#26`/`#15` closure remain open.
 It does not authorize a credit card, paid plan, paid inference fallback, artificial credit burning, account cycling, or any security-policy relaxation.
 All old Convex deployment data remain untouched; PostgreSQL starts as a fresh workspace.
+
+**Last recorded operational state:** all three Railway preview deployments were deliberately paused on December 16 to preserve credit.
+The Vercel frontend remains a separate deployment; a December 21 HEAD check returned 200 for `/sign-in` and 404 for the API's expected `/openapi.json` route.
+That is not a current provider billing or health receipt.
+Do not resume the preview merely to keep a demo URL warm.
+Core implementation is merged; sustainable hosting and completed deployed voice acceptance remain open.
 
 ## Selected cardless topology and verified $0 Trial preview state
 
@@ -45,13 +53,15 @@ flowchart LR
   Realtime -.->|Write-only auth OTLP #70| Grafana
 ```
 
-## Railway Trial preview results and permanent Free capacity finding
+## Railway Trial preview results and recurring entitlement gate
 
 Owner sign-in shows verified **Trial ($5 once / 30 days)**, `defaultPaymentMethod: null`, and 28 Trial days remaining as of 2026-12-15.
-Current Railway documentation states that Trial ends at 30 days or when trial credits are exhausted, services stop, and the owner manually selects the **Free** plan (`$1.00/month` usage credit) and redeploys ([Free plan](https://docs.railway.com/pricing/free-plan), [access conditions](https://docs.railway.com/pricing/free-plan#full-vs-limited-trial)).
-No active-Trial immediate Free switch or uninterrupted automatic transition has been verified.
+The historical December 15 operator notes interpreted the recurring **Free** allowance as `$1.00/month`, with natural Trial expiry, manual Free selection and redeploy still unverified. That pricing interpretation was stale and must not be treated as the current offer or actual project entitlement ([Free plan](https://docs.railway.com/pricing/free-plan), [access conditions](https://docs.railway.com/pricing/free-plan#full-vs-limited-trial)).
+The December 21 primary-source recheck finds **$5 recurring resource credit per month**, a $0 plan with no card requirement. The [December 4 changelog](https://railway.com/changelog/2026-12-04-free-plan-5-dollars) explicitly increased Free credit from $1 to $5 and states existing Free workspaces receive it automatically. The [Free plan documentation](https://docs.railway.com/pricing/free-plan) lists one project with up to three services, 1 vCPU / 0.5 GB each, private networking and Railway-provided domains. Free does not offer region choice or custom container-service domains; Vercel frontend/custom identity routing is a separate concern.
 
-### Measured Trial preview resource usage and 30-day extrapolation
+The documentation describes resource usage stopping at the cap and manual Free selection/redeploy after Trial expiry. Actual eligibility/activation for this Trial project, effective limits and region are still unverified. No active-Trial immediate Free switch or uninterrupted automatic transition has been verified.
+
+### December 15 short-window usage (superseded for planning below)
 
 Over 83.5 minutes of active preview runtime in Singapore (`asia-southeast1-eqsg3a`), including builds, rehearsals, controlled restarts, and OTLP outage/recovery:
 
@@ -61,14 +71,22 @@ Over 83.5 minutes of active preview runtime in Singapore (`asia-southeast1-eqsg3
 - **Honest 30-day 24x7 forecast at Railway public rates (`$10/GB-mo` RAM, `$20/vCPU-mo` CPU, `$0.05/GB` egress):**
   - Combined RAM alone projects **`~$3.38/month`**.
   - Polling + active CPU projects **`~$1.04/month`**, and active-window egress extrapolates up to `~$1.08/month` (lower when idle, though 50 ms / 250 ms outbox polling generates continuous small egress).
-  - **Total 24x7 continuous 3-service runtime (`~$4.42-$5.51/month`) exceeds Railway's permanent Free `$1.00/month` recurring credit.**
-  - Staying within permanent Railway Free (`$1.00/month`) after Trial expiry will require either Railway Serverless / idle-sleep (`sleepApplication`, which conflicts with continuous 50 ms / 250 ms DB polling unless redesigned for event-driven wake) or consolidating services / selecting an alternative permanent-$0 compute topology.
+  - **Total 24x7 continuous 3-service runtime forecast: `~$4.42-$5.51/month`.** The original comparison against `$1.00/month` is historical and does not establish current recurring-plan fit.
+  - If verified recurring capacity cannot sustain the workload, a reviewed change in lifecycle/topology or another host may be needed. No such change is accepted here. Continuous 50 ms / 250 ms polling complicates idle sleeping and must not be bypassed with artificial traffic or unreviewed wake behavior.
+
+The longer December 16 window (`1057.6` minutes since project creation) recorded total usage cost of `$0.1151`, about `0.3019 GB` combined RAM and `0.0258` vCPU.
+Its 30-day extrapolation was **`$4.70`** (`$3.02` RAM, `$0.52` CPU, `$1.17` egress, rounded).
+This supersedes the shorter window for planning, but remains an extrapolation rather than a future bill or an uptime guarantee.
+Against the current documented **$5** allowance, the **$4.70** forecast may fit with only about **$0.30/month** headroom. The earlier short-window upper estimate of $5.51 also shows uncertainty. This does not prove sustained capacity under owner use, builds, restarts or bursts. Verify actual project entitlement, cap behavior and usage before accepting continuous Free operation. No service consolidation or polling rewrite is required merely by the stale $1 comparison.
+Railway App Sleeping was not an effective idle strategy for the continuously active preview; a private-only worker also needs a legitimate wake/lifecycle design.
+Neither consolidation nor event-driven wake is implemented or accepted by this report.
 
 ### Region co-location finding
 
 Railway initially placed services in US-West (~240 ms RTT to Aiven Bangalore `do-blr1`), causing `/internal/realtime/redeem` to hit `apps/realtime/src/gateway.ts`'s `2000 ms` timeout (`HTTP 503`).
 Relocating all 3 services to Singapore (`asia-southeast1-eqsg3a`) via `multiRegionConfig` reduced warm `GET /v1/me` to `44-57 ms`, `POST /v1/realtime-tickets` to `482-554 ms`, and private-mesh `/internal/realtime/redeem` to `417-435 ms`, enabling reliable live WSS delivery.
 Cold/idle Aiven Free PG connections can still exhibit an occasional `1.5-2.0 s` first-request jitter spike before warming.
+PR #74 subsequently made the internal realtime API timeout configurable (`REALTIME_API_TIMEOUT_MS`, default `5000`, bounded `100..10000`) and wired the configured health timeout; this is a bounded transport correction, not permission to ignore readiness failures.
 
 ## PostgreSQL fit, CA delivery, and isolated restore receipt
 
@@ -88,12 +106,31 @@ Aiven Free Valkey 9.1.5 (`do-blr1`) provides `noeviction`, `311,427,072`-byte `m
 1. **Ingress edge-log privacy canary gate:** Harmless `?ticket=CANARY_*`, `Authorization`, and `Cookie` probes on HTTP and WSS upgrades confirmed Railway `httpLogs` record bare paths (`/v1/connect`, `/v1/voice/audio`) without query strings or headers and leaked zero canaries into `httpLogs` or `deploymentLogs`.
 2. **Split operational listeners (merged PR #67 / PR #73):** Public Railway hosts returned `404` on `/health/live`, `/health/ready`, `/metrics`, and `/internal/realtime/redeem` even with spoofed `Forwarded`/`X-Forwarded-*` headers; `/openapi.json` returned `200` omitting all operational/internal routes.
 3. **Browser auth, live WSS, and persistence:** Live Clerk `/__clerk` sign-in (`19` proxy requests), cross-owner `404` denials, `401` foreign-Origin and one-use ticket replay rejections on both realtime and voice WSS, 2 WebSocket `ping` heartbeats, 7 live WSS events, real Gemini 3.5 Flash Lite text turns delivered without reload, full reload + conversation list + reopen persistence (`0` console/page errors), and sign-out redirect to `/sign-in` all passed.
-4. **Voice WSS and synthetic fixture probe (not physical mic):** Voice admission (`201`), audio-ticket (`201`), WSS `session.ready` (`active`), 16 kHz PCM framing, and live Gemini 3.8 Live Audio `provider.generate` (`4658 ms`) + `voice.finalize` (`371 ms`) succeeded; Gemini 3.5 Flash Lite transcription hit a transient upstream `503 UNAVAILABLE` and failed closed cleanly (`session.failure` `provider_error`, idempotent `POST .../end` `200`).
+4. **Voice WSS and synthetic fixture probe (not physical mic):** Voice admission (`201`), audio-ticket (`201`), WSS `session.ready` and 16 kHz PCM input framing worked. Provider/finalization spans were observed, but the actual session ended `failed` / `provider_error` after transcription returned `503 UNAVAILABLE`: **zero output audio frames/bytes and no playback acknowledgement**. Idempotent `POST .../end` returned `200`. This is a partial admission/failure-path receipt, not completed hosted voice, durable transcript, context-resume or hearing acceptance.
 5. **Controlled one-by-one Railway restarts:** `realtime` logged `runtime.shutdown.started`, closed the active WSS socket with code `1001` (`Reconnect and reconcile`), recovered to `SUCCESS`, and reconnected on a fresh ticket; `worker` restarted cleanly with zero duplicate inference; `api` restarted cleanly with durable history intact.
-6. **Grafana Cloud Free diagnostics (merged PR #71):** All five closed metric families (`conversations_operations_total`, `conversations_operation_duration_seconds_*`, `conversations_http_requests_total`, `conversations_http_request_duration_seconds_*`, `conversations_active_connections`) are live across `api`, `realtime`, and `worker` with strictly closed labels; Tempo captured a 15-span, 3-service text turn trace (`a9f25399cacc5620f0137326f205db91`) and 22-span voice trace (`664405ec627ec77c405d3896a767290a`) with zero redaction leaks; and `worker` OTLP outage/recovery kept `/health/ready` green under `401` export failure and immediately resumed export when the write-only token was restored.
+6. **Grafana Cloud Free diagnostics (merged PR #71):** All five closed metric families (`conversations_operations_total`, `conversations_operation_duration_seconds_*`, `conversations_http_requests_total`, `conversations_http_request_duration_seconds_*`, `conversations_active_connections`) were observed across `api`, `realtime`, and `worker` with strictly closed labels; Tempo captured a 15-span, 3-service text turn trace and 22-span voice failure trace with zero redaction leaks. Worker OTLP outage/recovery kept `/health/ready` green under `401` export failure and resumed export when the write-only token was restored. These are dated rehearsal results, not a current ingestion/retention assertion after the services were paused.
+
+## December 21 compute recheck
+
+No accepted or provisioned sustainable route has been verified within the current contract.
+Research is ongoing; Railway Free must be qualified against its current $5 terms, and the alternatives below are a dated subset, not an exhaustive finding that no free host can work.
+The recheck used provider-owned sources; it did not create accounts or change the deployed services.
+
+| Candidate           | Primary-source finding                                                                                                                                                                                                                                                       | Result for this application                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Serv00              | [Free offer](https://www.serv00.com/) lists 512 MB RAM, 15 processes, three port reservations and 3 GB disk; [Node documentation](https://docs.serv00.com/Node.js/) lists Node 22 and Passenger idle shutdown; [WWW Proxy](https://docs.serv00.com/WWW/#proxy) supports WSS. | Qualification candidate only: daemon/restart policy, peak resources, outbound Aiven ports, Gemini access and private endpoint isolation remain unverified. Shared-host localhost is not automatically tenant-private ([Redis warning](https://docs.serv00.com/Redis/)). [Terms](https://www.serv00.com/terms-of-service/) prohibit automated account creation; any signup must be completed legitimately by the owner, with manual review and no assumed acceptance. |
+| CT8                 | [Registration](https://www.ct8.pl/offer/create_new_account) reports the server user limit has been reached.                                                                                                                                                                  | No available onboarding path was established.                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Render              | [Free documentation](https://render.com/docs/free) shares 750 instance hours across the workspace, excludes incoming private networking and provides no native free background worker.                                                                                       | Does not preserve the current three continuously running service/private-boundary contract. Recasting workers as public web services or changing availability needs an explicit reviewed design.                                                                                                                                                                                                                                                                     |
+| Northflank / Koyeb  | The checked [Northflank pricing](https://northflank.com/pricing) requires a valid payment method; [Koyeb FAQ](https://www.koyeb.com/docs/faqs/pricing) requires card verification/authorization.                                                                             | Excluded by the owner's no-card/no-holds constraint.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Hugging Face Spaces | [Networking documentation](https://huggingface.co/docs/hub/spaces-overview) restricts outbound destination ports to 80, 443 and 8080.                                                                                                                                        | Existing Aiven custom TLS ports are not supported without a new proxy/architecture; none is proposed as an implicit workaround.                                                                                                                                                                                                                                                                                                                                      |
+
+A Serv00 experiment would first need a reviewed shared-host operating/security profile and legitimate owner signup, then finite TLS/job/pubsub/WSS/Gemini/OTLP, cross-tenant isolation, crash/restart and capacity checks.
+It is not an adopted deployment or a promise of permanent availability.
+An explicitly on-demand demo is a different availability contract and requires the owner's decision; it must not be silently substituted for production acceptance.
 
 ## Remaining blocking gates before release acceptance
 
-- **Owner physical microphone check** on the live hosted preview (`https://conversations-slice1.vercel.app`: real spoken turn, heard reply, explicit `Stop`, reload).
-- **Permanent Railway Free verification** after natural Trial expiry, including the architectural decision required to fit recurring `$1.00/month` Free compute limits (given measured 24x7 3-service RAM alone is `~$3.38/month`).
-- Keep `#24`, `#26`, and epic `#15` explicitly open until all remaining permanent-Free and live physical voice criteria are verified.
+- **Completed hosted voice and contextual resume**, followed by the owner's physical microphone/hearing check: real spoken turn, heard reply, explicit `Stop`, reload/list/reopen and a fresh voice-session context question. The earlier failed synthetic turn does not satisfy this.
+- **Sustainable no-payment hosting:** if retaining Railway, verify natural Trial expiry, manual Free selection/redeploy and actual recurring entitlement, then demonstrate sustainable usage under the documented $5 allowance (the longer window projects total runtime at `~$4.70/month`, before any future workload increase). Verify Free-region latency against bounded realtime deadlines and private networking; the Trial Singapore placement does not prove Free placement. If another route is accepted, record its capacity/lifecycle evidence and explicitly disposition the Railway-only gate. Any architecture or availability change needs review before implementation.
+- Keep `#24`, `#26`, and epic `#15` explicitly open until all remaining sustainable-hosting and live physical voice criteria are verified.
+- Reconcile the reviewed target configuration, deploy/restart/migration/rollback/recovery runbooks and final public release evidence. The current Trial procedure is documented separately; no production checkbox is newly checked by this report.
