@@ -37,6 +37,8 @@ paused preview, or complete production acceptance.
    configuration contracts and secret names, never credentials or private paths.
 3. Refresh the research draft, README, and unfinished release plans to remove
    resolved blockers while retaining hosting and live voice acceptance gates.
+   Document free naming options and their human/DNS requirements; retain the
+   product name Conversations and do not migrate the working auth issuer.
 4. Verify document consistency, formatting and links; obtain independent
    specification/standards and free-model review before publishing the update.
 5. Keep #24, #26, and #15 open. Keep the hosting draft blocked while the accepted
@@ -55,6 +57,8 @@ paused preview, or complete production acceptance.
       private/public ports, bounded resume/pause, rollback and isolated restore.
 - [x] README and unfinished plans link current evidence without reopening frozen
       completed plans or claiming production completion.
+- [ ] Free-name research distinguishes provider/community subdomains from owned
+      registrable domains, with approval/DNS limitations and no assumed signup.
 - [ ] Formatting, source/receipt checks, independent reviews, free-model review,
       and current PR metadata pass; media remains embedded and honestly labelled.
 
