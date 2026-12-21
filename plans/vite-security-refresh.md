@@ -39,9 +39,9 @@ research PR #63, whose dependency check it unblocks.
 - [x] Original main `42eb50b5` reproduces zero high / one critical / 37 moderate /
       five low findings, with affected Vite 8.3.6 paths owned by backend/Vitest;
       original offline legacy tests pass (10 Vitest + 2 Node).
-- [ ] Supported Vite 8.3.7, compatible engine/peer graph and patched Rolldown
+- [x] Supported Vite 8.3.7, compatible engine/peer graph and patched Rolldown
       resolution are verified without unrelated major upgrades or audit changes.
-- [ ] Clean frozen installation, actual Vite/Vitest smoke and offline legacy
+- [x] Clean frozen installation, actual Vite/Vitest smoke and offline legacy
       compatibility checks pass without provider or remote Convex activity.
 - [ ] Whole-workspace audit passes with zero high/critical findings and visible
       lower findings; appropriate local and hosted checks pass.
@@ -62,6 +62,20 @@ identifies Vite 8.3.7 as patched and Rolldown 1.2.17 as the remediation threshol
 for this line. Published Vite 8.3.7 metadata selects `rolldown: ~1.2.18` and
 supports Node `^20.19.0 || >=22.12.0`; current Node is 22.23.5.
 The earlier failed dependency check was reproduced on otherwise unchanged main.
+
+Functional verification: clean frozen installation passes; actual Vite 8.3.7 CLI
+and Rolldown 1.2.19 native import pass on Node 22.23.5/macOS arm64. Vitest remains
+5.1.0 and the retained backend compiler remains 6.0.3. All non-Vite resolutions
+are preserved. Offline legacy tests pass (10 Vitest + 2 Node), as do service
+build/typecheck, web 48 tests/typecheck/lint and whitespace checks. Service lint
+passes with ten inherited test-global warnings (three shared, seven realtime),
+not a zero-warning claim.
+
+The unchanged whole-workspace audit now reports zero high/critical, 37 moderate
+and five low findings. macOS harness result is 58/63: five process-owner tests
+hit the existing explicit Linux `/proc` precondition; the same five failures
+reproduce on unchanged main. They are not passing local checks. Linux hosted
+verification remains required; no assertion, guard or audit policy is weakened.
 
 ## Follow-ups
 
