@@ -1,9 +1,10 @@
 ---
-status: in-progress
+status: done
 depends: [security-schema-legacy, release-dependency-refresh]
 specs:
   - specs/behaviors/dependency-security.md
 issues: [75, 26, 24]
+pr: 76
 ---
 
 # Plan: Patch retained Vite tooling and restore the audit gate
@@ -76,6 +77,14 @@ and five low findings. macOS harness result is 58/63: five process-owner tests
 hit the existing explicit Linux `/proc` precondition; the same five failures
 reproduce on unchanged main. They are not passing local checks. Linux hosted
 verification remains required; no assertion, guard or audit policy is weakened.
+
+Functional revision `f8d8d3a917ec88b381e5d2ce3385af416a769278` passed both
+independent review axes and actual free-model review. This last pre-merge
+closeout sets `status: done` and `pr: 76` under the plan protocol; it does not
+preclaim hosted Linux success or merge. The final two validation items stay
+unchecked because final-revision CI/review and the actual normal merge occur
+after this commit. They must gate the merge; #75 remains open until then.
+The patch does not complete #24, #26, #15 or deployed hosting/voice acceptance.
 
 ## Follow-ups
 
