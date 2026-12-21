@@ -13,6 +13,11 @@ It is not an accepted permanent production deployment.
 | December 16, after the recording                        | All three Railway deployments deliberately paused to preserve Trial credit; configuration and domains retained.                                                                                                                                                                                                                        |
 | December 21, unauthenticated HTTP HEAD                  | Web `/sign-in` returned 200; API `/openapi.json` returned 404. These checks do not prove current provider billing state or backend health.                                                                                                                                                                                             |
 
+December 21 read-only Railway API check: the existing workspace reports active
+Trial status, 22 days remaining and no payment method. Each of the API, worker and
+realtime service instances returns no latest deployment. Recurring Free activation
+and its actual usage window remain unverified; nothing was resumed or changed.
+
 Preview URL: <https://conversations-slice1.vercel.app>.
 Authentication pages can remain available while the backend is paused; API and voice availability must not be inferred from a working sign-in screen.
 

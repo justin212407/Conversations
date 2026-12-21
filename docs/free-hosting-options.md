@@ -128,6 +128,35 @@ A Serv00 experiment would first need a reviewed shared-host operating/security p
 It is not an adopted deployment or a promise of permanent availability.
 An explicitly on-demand demo is a different availability contract and requires the owner's decision; it must not be silently substituted for production acceptance.
 
+## Free names and the Conversations brand
+
+The product name remains **Conversations**. No new hostname has been registered,
+reserved or verified; community-name examples do not establish availability.
+A free subdomain is conditional use beneath another operator's namespace, not an
+owned registrable domain with guaranteed renewal or transfer rights.
+
+| Option                  | Fit and remaining human/DNS requirements                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing provider names | Keep the working Vercel frontend and Railway-generated backend names for qualification. Vercel supports frontend custom domains, but current Railway Free container services do not attach custom domains ([Vercel domains](https://vercel.com/docs/domains), [Railway Free](https://docs.railway.com/pricing/free-plan)). This is already a free URL, not ownership of a separate domain.                                                                                                                            |
+| `name.is-a.dev`         | A possible noncommercial developer-project subdomain with reviewed DNS records and Vercel support ([requirements](https://docs.is-a.dev/quickstart/), [records](https://docs.is-a.dev/domain-structure/)). Its [terms, section 6](https://github.com/is-a-dev/register/blob/main/TERMS_OF_SERVICE.md) oppose AI-created registration PRs: the owner must author and submit a legitimate request manually. Maintainer approval and exact DNS/Clerk compatibility remain unverified; full NS delegation is not assumed. |
+| `name.eu.org`           | Free delegated subdomain with external nameservers and human approval ([procedure](https://nic.eu.org/register.html), [policy](https://nic.eu.org/policy.html)). Current approval timing/admission is unverified; do not make launch depend on an assumed immediate allocation.                                                                                                                                                                                                                                       |
+| `name.js.org`           | Reviewed JavaScript-project subdomain; [Vercel/CNAME hosts](https://github.com/js-org/js.org/wiki/3rd-party-hosts) are supported. New NS delegation is not available, so full nested DNS/Clerk record control must not be assumed ([registration](https://js.org/), [NS policy](https://raw.githubusercontent.com/js-org/js.org/master/ns_active.js)).                                                                                                                                                                |
+| DuckDNS                 | Free IP-based dynamic naming with A/AAAA and TXT updates, not general CNAME/zone delegation ([supported API](https://www.duckdns.org/spec.jsp)). It does not by itself fit arbitrary Vercel/Clerk DNS requirements or provide hosting/TLS.                                                                                                                                                                                                                                                                            |
+
+The immediate recommendation is to qualify existing Railway under the corrected
+$5 offer and keep the current frontend/auth hostname. A later free frontend name
+can coexist with Railway backend names; it does not require renaming the product
+or silently migrating the Clerk issuer. Any chosen name needs actual DNS control,
+certificate, OAuth redirect, authorized-origin and Clerk proxy checks before use
+([Clerk production](https://clerk.com/docs/guides/development/deployment/production)).
+
+The wider compute recheck also found conditional
+[Wispbyte](https://wispbyte.com/blog/free-hosting-comparison) and
+[Simafri](https://www.simafri.com/uk/free-vps/) offers. Neither is adopted: process
+supervision/ingress/isolation remain unverified, and Simafri additionally requires
+domain eligibility, selection and sponsorship duties. A finite provider search
+cannot establish that no free route exists.
+
 ## Remaining blocking gates before release acceptance
 
 - **Completed hosted voice and contextual resume**, followed by the owner's physical microphone/hearing check: real spoken turn, heard reply, explicit `Stop`, reload/list/reopen and a fresh voice-session context question. The earlier failed synthetic turn does not satisfy this.
