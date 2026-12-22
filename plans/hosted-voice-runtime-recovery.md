@@ -90,6 +90,10 @@ Issue #77 retains the actual December 22 failure timings and scope. Earlier
 pre-inference driver failures are preserved. SSH diagnostics stopped at host
 identity verification; no verification was disabled or new key/grant created.
 
+The diagnostic preview completed both generated voice turns and recalled the test code after reload and reopen. The second Stop hit the two-second cleanup wait, returned 503 and left the session in `ending` despite completed audio activities. This adds a specific recovery requirement: retain actual late cleanup proof and let the existing sweep finalize the session once proven safe. Preserve the bounded Stop wait, provider failure handling and terminal database fencing. Add a regression at the API and database boundary for an access check that outlasts the Stop wait.
+
+The earlier sporadic provider setup failures and readiness 503s remain separate. The quiet API container resolved DNS and completed Gemini setup. The diagnostic preview did not reproduce an upstream setup failure, so no resolver deadline change is justified by it.
+
 ## Follow-ups
 
 Complete #26 deployed lifecycle/hosting and #24 final production evidence,
