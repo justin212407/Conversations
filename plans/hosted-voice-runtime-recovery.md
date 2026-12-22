@@ -78,6 +78,10 @@ complete recurring-Free hosting or the owner's physical audio acceptance.
 - [ ] Hosted rehearsal yields six ordered completed messages, two completed
       voice activities with context cutoffs 0/2 and exact positive frame acks;
       reload/reopen preserves identities and text recalls the same test code.
+- [ ] Stop preserves a valid exact playback acknowledgement received before
+      shutdown, even when persistence crosses into `ending`. Genuinely
+      unfinished or stale playback stays interrupted. Verify a fresh owner
+      microphone and speaker run with completed assistant rows.
 - [ ] All temporary identities, generated tracks, run-owned resources and
       deployments are cleaned up or explicitly retained with bounded ownership.
 
@@ -98,6 +102,16 @@ identity verification; no verification was disabled or new key/grant created.
 The diagnostic preview completed both generated voice turns and recalled the test code after reload and reopen. The second Stop hit the two-second cleanup wait, returned 503 and left the session in `ending` despite completed audio activities. This adds a specific recovery requirement: retain actual late cleanup proof and let the existing sweep finalize the session once proven safe. Preserve the bounded Stop wait, provider failure handling and terminal database fencing. Add a regression at the API and database boundary for an access check that outlasts the Stop wait.
 
 The earlier sporadic provider setup failures and readiness 503s remain separate. The quiet API container resolved DNS and completed Gemini setup. The diagnostic preview did not reproduce an upstream setup failure, so no resolver deadline change is justified by it.
+
+The December 23 owner reported hearing both replies before stopping. Both
+user transcripts and the text exchange completed. Both saved assistant voice
+rows were interrupted with no playback acknowledgement. The real API and
+PostgreSQL regression reproduces that stored state by pausing an in-flight
+exact playback acknowledgement, then closing the audio socket and issuing
+Stop. The current application fences that write as soon as the session enters
+`ending`. Preserve the admitted acknowledgement through the bounded join and
+retain the original owner and activity guards. This reproduces a mechanism for
+the observed result. The hosted logs did not record receipt of either acknowledgement.
 
 ## Follow-ups
 

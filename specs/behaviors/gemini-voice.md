@@ -30,6 +30,8 @@ Generation completion and turn completion differ. An explicit IN_PROGRESS intera
 
 The browser clears scheduled playback immediately when new speech starts or Stop/account/selection loss occurs. Server-side new activity admission interrupts unfinished prior work before allocating the next activity: cancel transcription/provider work, fence old callbacks and mark any unresolved old message tail interrupted. A user transcript already committed remains completed. A cut or unacknowledged assistant remains interrupted and is excluded from future completed context. Do not infer a word-accurate heard prefix or append an unspoken planned remainder as completed.
 
+If the audio connection receives the exact playback acknowledgement for its current, sealed activity before shutdown begins, that acknowledgement can finish its durable write while the session is ending. Its owner, activity, receipt, final-frame, session deadline and audio grant deadline still apply. The connection joins that existing write within the normal cleanup bound. Shutdown admits no new acknowledgement, and a terminal session cannot be reopened.
+
 Each response connection ends after provider finality or interruption; a new activity uses a new connection and completed context. No automatic provider retry, transparent handle resumption or buffered microphone replay occurs. Old asynchronous completions can neither write into the next activity nor reopen a terminal session. Preserve repeated equal utterances through session/activity ordinals and stable receipt/message IDs, not content hashes or timestamps alone.
 
 ## Durable admission and recovery

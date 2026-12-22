@@ -261,7 +261,10 @@ export class VoiceConnection {
     activity.heldCaption = undefined
     activity.controller.abort()
   }
-  private async joinActivity(activity: ActivityOwner | undefined) {
+  private async joinActivity(
+    activity: ActivityOwner | undefined,
+    controlWork?: Promise<void>
+  ) {
     if (!activity) return
     this.cancel(activity)
     try {
@@ -274,6 +277,9 @@ export class VoiceConnection {
       )
       if (results.some((result) => result.status === "rejected"))
         throw new VoiceProviderError("provider_error")
+      // Stop can run while the already received playback acknowledgement is
+      // committing. Record the activity outcome after that control work joins.
+      if (controlWork) await controlWork
       activity.liveSpan?.finish("failed", activity.liveFailure ?? "interrupted")
       activity.lifecycle?.finish(
         activity.activity.status === "completed" ? "success" : "failed",
@@ -514,9 +520,19 @@ export class VoiceConnection {
       this.queuedBytes += cost
       this.serial = this.serial
         .then(async () => {
-          if (this.closing || generation !== this.generation) return
+          const playbackBeforeStop =
+            control?.type === "playback.finished" &&
+            this.closing &&
+            this.current?.generation === generation &&
+            this.generation === generation + 1
+          if (
+            (this.closing || generation !== this.generation) &&
+            !playbackBeforeStop
+          )
+            return
           if (binary) this.audio(bytes)
-          else if (control) await this.control(control, generation)
+          else if (control)
+            await this.control(control, generation, playbackBeforeStop)
         })
         .catch((error: unknown) => {
           const activity = this.current
@@ -557,7 +573,8 @@ export class VoiceConnection {
   }
   private async control(
     control: ReturnType<typeof voiceClientControlSchema.parse>,
-    generation: number
+    generation: number,
+    playbackBeforeStop: boolean
   ) {
     if (control.type === "activity.start") {
       const previous = this.current
@@ -699,7 +716,7 @@ export class VoiceConnection {
     const activity = this.current
     if (
       !activity ||
-      !this.active(activity) ||
+      (!this.active(activity) && !playbackBeforeStop) ||
       control.type === "session.stop" ||
       control.activityId !== activity.activity.activityId
     )
@@ -765,7 +782,8 @@ export class VoiceConnection {
           this.options.store.voice.acknowledgePlayback(
             ...this.identity(activity),
             control.lastFrame,
-            correlation
+            correlation,
+            this.options.grant.expiresAt
           ),
         "voice.playback"
       )
@@ -915,10 +933,11 @@ export class VoiceConnection {
       let terminate: NodeJS.Timeout | undefined
       try {
         terminate = setTimeout(() => this.options.socket.terminate(), 100)
+        const controlWork = this.serial
         const resources = Promise.allSettled([
-          this.serial,
+          controlWork,
           this.checkWork,
-          this.joinActivity(this.current),
+          this.joinActivity(this.current, controlWork),
           this.transportClosed,
         ])
         const [resourceResult, endingResult] = await Promise.allSettled([
