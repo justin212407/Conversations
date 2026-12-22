@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { deferred } from "../../api/test/fixtures/voice-fixture.mjs"
 import { voiceWorkspaceFixture } from "./fixtures/voice-workspace.mjs"
 
 async function speak(page) {
@@ -10,6 +11,73 @@ async function speak(page) {
   await page.waitForTimeout(500)
   await page.evaluate(() => globalThis.syntheticVoice.speak(0))
 }
+
+test(
+  "the browser Stop button preserves playback already acknowledged during cleanup",
+  { timeout: 45000 },
+  async (t) => {
+    const { api, conversation, page } = await voiceWorkspaceFixture(t)
+    const playback = deferred()
+    const shutdown = deferred()
+    const release = deferred()
+    const acknowledge = api.store.voice.acknowledgePlayback.bind(
+      api.store.voice
+    )
+    const requestEnd = api.store.voice.requestEnd.bind(api.store.voice)
+    api.store.voice.acknowledgePlayback = async (...args) => {
+      playback.resolve()
+      await release.promise
+      return acknowledge(...args)
+    }
+    api.store.voice.requestEnd = async (...args) => {
+      const session = await requestEnd(...args)
+      shutdown.resolve()
+      return session
+    }
+    try {
+      await page
+        .getByRole("button", { name: "Start voice", exact: true })
+        .click()
+      await page
+        .getByText("Listening — speak naturally", { exact: true })
+        .waitFor()
+      await speak(page)
+      await playback.promise
+      await page
+        .getByRole("button", { name: "Stop voice", exact: true })
+        .click()
+      await shutdown.promise
+    } finally {
+      release.resolve()
+    }
+    await page
+      .getByRole("button", { name: "Start voice", exact: true })
+      .waitFor()
+    const { rows: activities } = await api.pool.query(
+      "SELECT status, final_frame, acknowledged_frame FROM voice_activities WHERE conversation_id = $1",
+      [conversation.id]
+    )
+    assert.deepEqual(activities, [
+      { status: "completed", final_frame: 3, acknowledged_frame: 3 },
+    ])
+    await page.reload()
+    await page
+      .getByText("Your completed context stays in this conversation.", {
+        exact: true,
+      })
+      .waitFor()
+    const { items } = (
+      await api.request("GET", `/v1/conversations/${conversation.id}/messages`)
+    ).json()
+    assert.deepEqual(
+      items.map(({ role, state }) => ({ role, state })),
+      [
+        { role: "user", state: "completed" },
+        { role: "assistant", state: "completed" },
+      ]
+    )
+  }
+)
 
 test("rendered repeated voice/text turns survive reload/reopen and seed an explicit new session with exact completed PostgreSQL context", async (t) => {
   const f = await voiceWorkspaceFixture(t),

@@ -3,6 +3,7 @@ import { test } from "node:test"
 import { randomUUID, randomBytes, createHash } from "node:crypto"
 import { createServer } from "node:http"
 import process from "node:process"
+import { setTimeout as delay } from "node:timers/promises"
 import { WebSocket } from "ws"
 import { VoiceProviderError } from "@conversations/voice-provider"
 import {
@@ -669,6 +670,64 @@ test("durable-only settlement recovery counts each recorded cleanup attempt once
       Number(line.split(" ").at(-1)),
     ])
   assert.deepEqual(counted.sort(), [...recorded].sort())
+})
+
+test("Stop preserves a finished playback acknowledgement already being processed", async (t) => {
+  const f = await fixture(t)
+  const c = (await f.create()).id
+  const s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s)
+  const a = await x.activity()
+  x.pcm(a)
+  x.send({ type: "activity.end", activityId: a.activityId })
+  await until(() => f.provider.responses[0]?.ended)
+  f.provider.finish()
+  await until(() => x.frames.some((frame) => frame.type === "response.end"))
+
+  const entered = deferred()
+  const release = deferred()
+  const endPersisted = deferred()
+  const acknowledge = f.store.voice.acknowledgePlayback.bind(f.store.voice)
+  const requestEnd = f.store.voice.requestEnd.bind(f.store.voice)
+  f.store.voice.acknowledgePlayback = async (...args) => {
+    entered.resolve()
+    await release.promise
+    return acknowledge(...args)
+  }
+  f.store.voice.requestEnd = async (...args) => {
+    const result = await requestEnd(...args)
+    endPersisted.resolve()
+    return result
+  }
+  x.send({
+    type: "playback.finished",
+    sessionId: s,
+    activityId: a.activityId,
+    lastFrame: 1,
+  })
+  await entered.promise
+  x.ws.close()
+  const stop = f.request("POST", f.path(c, s) + "/end", {})
+  try {
+    await Promise.race([endPersisted.promise, delay(250)])
+  } finally {
+    release.resolve()
+  }
+  assert.equal((await stop).statusCode, 200)
+  const { rows } = await f.pool.query(
+    "SELECT status, acknowledged_frame FROM voice_activities WHERE id = $1",
+    [a.activityId]
+  )
+  assert.deepEqual(rows, [{ status: "completed", acknowledged_frame: 1 }])
+  const owner = await f.store.provisionAccount("user_api_alice")
+  const messages = await f.store.listMessages(owner.id, c)
+  assert.deepEqual(
+    messages.map(({ role, state }) => ({ role, state })),
+    [
+      { role: "user", state: "completed" },
+      { role: "assistant", state: "completed" },
+    ]
+  )
 })
 
 test("Stop recovers after the original access check joins beyond the bounded wait", async (t) => {

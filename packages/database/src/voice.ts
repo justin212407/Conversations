@@ -139,10 +139,16 @@ export class VoiceSessions {
       }
     )
   }
-  private async owned(tx: Transaction, session: Session, token: string) {
+  private async owned(
+    tx: Transaction,
+    session: Session,
+    token: string,
+    allowEnding = false
+  ) {
     if (
       !isUuid(token) ||
-      session.status !== "active" ||
+      (session.status !== "active" &&
+        !(allowEnding && session.status === "ending")) ||
       session.ownerToken !== token.toLowerCase() ||
       session.expiresAt <= (await clock(tx))
     )
@@ -536,14 +542,15 @@ export class VoiceSessions {
     token: string,
     activityId: string,
     receiptId: string,
-    run: (tx: Transaction, session: Session, activity: Activity) => Promise<T>
+    run: (tx: Transaction, session: Session, activity: Activity) => Promise<T>,
+    { allowEnding = false } = {}
   ) {
     return this.scoped(
       accountId,
       conversationId,
       sessionId,
       async (tx, session) => {
-        await this.owned(tx, session, token)
+        await this.owned(tx, session, token, allowEnding)
         return run(
           tx,
           session,
@@ -763,7 +770,8 @@ export class VoiceSessions {
         if (
           !activity.responseHash ||
           activity.finalFrame !== lastFrame ||
-          activity.status === "receiving"
+          activity.status === "receiving" ||
+          (session.status === "ending" && !activity.userHash)
         )
           throw new ConversationConflict()
         if (activity.acknowledgedFrame === lastFrame)
@@ -775,7 +783,8 @@ export class VoiceSessions {
           .returning()
         if (!updated) throw new ResourceNotFound()
         return this.completeIfReady(tx, session, updated, correlation)
-      }
+      },
+      { allowEnding: true }
     )
   }
   async failActivity(
