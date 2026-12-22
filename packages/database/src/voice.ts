@@ -143,14 +143,15 @@ export class VoiceSessions {
     tx: Transaction,
     session: Session,
     token: string,
-    allowEnding = false
+    playbackExpiresAt?: number
   ) {
     if (
       !isUuid(token) ||
       (session.status !== "active" &&
-        !(allowEnding && session.status === "ending")) ||
+        !(session.status === "ending" && playbackExpiresAt !== undefined)) ||
       session.ownerToken !== token.toLowerCase() ||
-      session.expiresAt <= (await clock(tx))
+      Math.min(session.expiresAt.getTime(), playbackExpiresAt ?? Infinity) <=
+        (await clock(tx)).getTime()
     )
       throw new ConversationConflict()
     const [operation] = await tx
@@ -543,14 +544,14 @@ export class VoiceSessions {
     activityId: string,
     receiptId: string,
     run: (tx: Transaction, session: Session, activity: Activity) => Promise<T>,
-    { allowEnding = false } = {}
+    playbackExpiresAt?: number
   ) {
     return this.scoped(
       accountId,
       conversationId,
       sessionId,
       async (tx, session) => {
-        await this.owned(tx, session, token, allowEnding)
+        await this.owned(tx, session, token, playbackExpiresAt)
         return run(
           tx,
           session,
@@ -755,9 +756,16 @@ export class VoiceSessions {
     activityId: string,
     receiptId: string,
     lastFrame: number,
-    correlation?: RequestCorrelation
+    correlation?: RequestCorrelation,
+    playbackExpiresAt?: number
   ) {
-    if (!Number.isInteger(lastFrame) || lastFrame < 1 || lastFrame > 0x7fffffff)
+    if (
+      !Number.isInteger(lastFrame) ||
+      lastFrame < 1 ||
+      lastFrame > 0x7fffffff ||
+      (playbackExpiresAt !== undefined &&
+        !Number.isSafeInteger(playbackExpiresAt))
+    )
       throw new InvalidInput()
     return this.mutateActivity(
       accountId,
@@ -784,7 +792,7 @@ export class VoiceSessions {
         if (!updated) throw new ResourceNotFound()
         return this.completeIfReady(tx, session, updated, correlation)
       },
-      { allowEnding: true }
+      playbackExpiresAt
     )
   }
   async failActivity(

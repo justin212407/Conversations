@@ -782,7 +782,8 @@ export class VoiceConnection {
           this.options.store.voice.acknowledgePlayback(
             ...this.identity(activity),
             control.lastFrame,
-            correlation
+            correlation,
+            this.options.grant.expiresAt
           ),
         "voice.playback"
       )

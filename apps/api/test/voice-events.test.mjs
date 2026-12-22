@@ -692,6 +692,10 @@ test("Stop preserves a finished playback acknowledgement already being processed
   f.store.voice.acknowledgePlayback = async (...args) => {
     entered.resolve()
     await release.promise
+    await assert.rejects(
+      acknowledge(...args.slice(0, -1), Date.now() - 1000),
+      ConversationConflict
+    )
     return acknowledge(...args)
   }
   f.store.voice.requestEnd = async (...args) => {
