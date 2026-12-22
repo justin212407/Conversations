@@ -48,9 +48,11 @@ paused preview, or complete production acceptance.
 
 - [x] Preview evidence distinguishes the December 15 rehearsal from December 16
       fixes and pause, with source revisions and public media references.
-- [x] Voice evidence explicitly records failed transcription, zero output audio,
-      and missing playback acknowledgement; successful deployed durable voice
-      and the owner's physical microphone/hearing check remain pending.
+- [x] Voice evidence records the earlier failed transcription, zero output audio
+      and missing playback acknowledgement. It also records the December 22
+      reviewed candidate's completed generated voice, both Stops, durable
+      context and text. The owner's physical microphone and hearing check
+      remains pending.
 - [x] Hosting research records measured usage, corrected current Free terms and actual entitlement uncertainty and labels
       the paused preview and old quota observations by date.
 - [x] Runbook covers migration-first admission, service-specific secret scopes,
@@ -68,8 +70,8 @@ paused preview, or complete production acceptance.
 - Railway's documented $5 allowance leaves only about $0.30 headroom against
   the $4.70 forecast. Actual Free activation, sustained usage/cap behavior and
   Free-region latency/private networking remain unverified.
-- The historical hosted voice probe failed, and retry behavior must be inspected
-  separately before any runtime recovery change is proposed.
+- The reviewed Stop fix completed the generated-input flow. Intermittent hosted
+  provider setup and readiness still require classification in #77.
 
 ## Notes
 
@@ -90,6 +92,12 @@ corrects that assumption to $5 recurring credit. The measured $4.70 forecast
 remains evidence with narrow headroom; actual project entitlement, sustained
 usage and Free-region/private-network behavior require verification. This correction does not
 claim the hosting gate is passed.
+
+December 22 brought the merged Stop recovery fix from PR #78, the successful
+generated-input hosted receipt and the current Grafana boost observation. The
+README and the release deployment, cutover and production-observability plans
+now reflect that scope. The documentation still records the remaining release
+gates. The public recordings remain in their originating pull requests.
 
 ## Follow-ups
 

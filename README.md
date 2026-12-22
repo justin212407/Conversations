@@ -2,7 +2,7 @@
 
 Conversations is a voice-first AI workspace for individual developers. Sign in, create a conversation, speak or type, then reopen it with durable history and context.
 
-The core conversation implementation is merged. Release acceptance is still open: the hosted preview's Railway backends were paused to preserve Trial credit, permanent no-payment hosting is unresolved, and deployed physical voice/context verification remains pending.
+The core conversation implementation is merged. The hosted preview passed generated speech, durable context and text continuation, then paused its Railway backends to preserve Trial credit. Physical microphone and speaker verification, intermittent hosted readiness, and recurring no-payment hosting remain open.
 
 ## Architecture
 
@@ -32,7 +32,7 @@ The personal workspace is independent of Convex. The legacy widget remains isola
 - [Cardless hosting research, measured usage and entitlement gates](docs/free-hosting-options.md).
 - [Recorded hosted text/OAuth-entry flow](https://github.com/justin212407/Conversations/pull/74#issuecomment-7816418996).
 
-The Trial rehearsal verified text/reload/reopen, security boundaries, diagnostics, controlled restarts and isolated database restore. Its synthetic voice attempt failed transcription; it does not establish completed hosted voice or physical hearing. The separate local voice acceptance is recorded in [the voice guide](docs/gemini-voice-acceptance.md).
+The Trial rehearsals verified text, security boundaries, diagnostics, controlled restarts and isolated database restore. The December 22 run saved two Gemini voice turns through a reload and reopen, then continued in text. Both Stops settled and the completed conversation retained its message order and content. See [hosted preview evidence](docs/hosted-preview-evidence.md) and [local voice acceptance](docs/gemini-voice-acceptance.md).
 
 ## Project tracking
 

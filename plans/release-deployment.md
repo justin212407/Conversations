@@ -77,9 +77,12 @@ recurring Free credit; the $4.70 forecast may fit with only about $0.30 headroom
 Actual Free activation, sustained usage/cap behavior and Free-region latency/private
 networking remain unverified; no consolidation or polling rewrite follows merely
 from the old allowance comparison.
-These are partial release receipts: permanent hosting, completed deployed voice
-and physical hearing remain unverified. The production acceptance boxes stay
-open; old signup-unavailable and cloud-unrun observations below are historical.
+The December 22 run completed deployed generated voice, context after reload
+and reopen, both Stops and text continuation on the reviewed fix. Physical
+hearing, intermittent readiness/provider behavior and recurring Free
+qualification remain open. See [the December 22 receipt](../docs/hosted-preview-evidence.md#hosted-voice-results).
+The production acceptance boxes stay open. The original cloud investigation
+below is historical.
 
 Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`.
 Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs` (pass with `services:gate-lint` 0 warnings).

@@ -46,7 +46,7 @@ Those limits do not imply the combined workload fits recurring Free credit.
 
 ## Explicit migration and rollout
 
-1. Verify current provider plan, remaining credit, zero payment method, free Gemini access, and ownership of the target environment. Keep a bounded test window and a pause step ready.
+1. Verify current provider plan, remaining credit, zero payment method, free Gemini access, and ownership of the target environment. For a generated-input rehearsal, establish isolated Clerk authentication before resuming backends. Keep a bounded test window and a pause step ready.
 2. Review source/artifact/configuration changes and record the previous compatible deployment identifiers. Verify the dedicated application database and strict TLS trust without printing connection strings.
 3. In a protected one-off operator environment, inject the **migration-role** URL/CA and run the built entrypoint:
 
@@ -58,7 +58,7 @@ Those limits do not imply the combined workload fits recurring Free credit.
 
 4. Inject only each service's runtime-scoped configuration. Start API and worker, verify private readiness/schema, then realtime (whose readiness includes API access), then the correctly built web artifact.
 5. Verify public TLS, REST and both WSS routes, exact origins/account boundaries, one-use tickets, private endpoint rejection and edge-log redaction. Send harmless canaries before fresh sensitive traffic on a changed ingress.
-6. Run bounded text and voice/reload/context acceptance; inspect closed diagnostic labels and content/credential redaction. A visible `Start voice` control or successful text turn is not voice acceptance.
+6. Run voice, Stop, reload, reopen and a new voice session that recalls prior context. Confirm both Stop requests settle and text can continue. Compare the ordered completed messages and their identities across reads. Match the positive playback acknowledgements to the final frames. Inspect closed diagnostic labels and content and credential redaction. Record separately whether an owner used the physical microphone and heard replies.
 
 ## Bounded resume and pause
 

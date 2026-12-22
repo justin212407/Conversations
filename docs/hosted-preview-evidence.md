@@ -1,6 +1,6 @@
 # Hosted Slice 1 preview: evidence and release gaps
 
-Evidence reconciled on **2026-12-21** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
+Evidence reconciled on **2026-12-22** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
 The preview is a time-limited, cardless Railway Trial with a Vercel Hobby frontend and external Free datastores/diagnostics.
 It is not an accepted permanent production deployment.
 
@@ -17,6 +17,13 @@ December 21 read-only Railway API check: the existing workspace reports active
 Trial status, 22 days remaining and no payment method. Each of the API, worker and
 realtime service instances returns no latest deployment. Recurring Free activation
 and its actual usage window remain unverified; nothing was resumed or changed.
+
+The December 22 bounded voice rehearsal deployed all three backends from
+`aa69e948c9d4d8e90113901b43e02246f22ebfbb` with the existing `42eb50b5` web
+artifact. The rollout used the cardless Trial. It ended with all three backend
+deployments paused again. [PR #78](https://github.com/justin212407/Conversations/pull/78)
+merged the tested fix at `57886fb` after the dependency, foundation and frontend
+checks passed.
 
 Preview URL: <https://conversations-slice1.vercel.app>.
 Authentication pages can remain available while the backend is paused; API and voice availability must not be inferred from a working sign-in screen.
@@ -37,16 +44,28 @@ The December 15 receipts cover the following bounded checks on the Trial preview
 The adopted [managed datastore profile](../specs/behaviors/managed-datastore-profile.md) retains strict PostgreSQL CA/hostname verification, separate migration/runtime privileges, strict Valkey TLS, and PostgreSQL ticket-consumption authority.
 Valkey snapshots do not guarantee zero loss or a fixed recovery-point objective.
 
-## Voice result: partial failure, not release acceptance
+## Hosted voice results
 
 The December 15 probe used synthetic 16 kHz PCM, not the laptop microphone.
 Voice-session/ticket admission and WebSocket control framing worked, and provider work appeared in diagnostics.
 The recorded result was `provider_error` / session `failed`: **zero output audio frames/bytes and no playback-drain acknowledgement**.
 The transcription provider returned `503 UNAVAILABLE`; `/end` remained idempotent with HTTP 200.
 
-This verifies admission and a visible failure path.
-It does not verify hearing, completed durable user/assistant voice messages, or a new hosted voice session recovering prior context.
-The next voice acceptance run must complete those steps, including reload/list/reopen and a fresh-session context question, on the reviewed deployed candidate.
+The December 22 reviewed candidate used generated microphone input in an
+isolated, authenticated browser. It created a conversation, saved a voice turn,
+stopped, reloaded, reopened from the list and recalled the code in a fresh voice
+session. Both Stops completed, then a typed question recalled the same code.
+The six completed rows kept their sequence, identities and content through the
+flow. The two completed activities used context cutoffs 0 and 2. Their positive
+playback acknowledgements exactly matched the final frames, 10/10 and 15/15.
+The backend recorded successful generation, transcription, playback and Stop
+for both turns. The synthetic conversation and identity were cleaned up. A
+screenshot and silent screencast are embedded in the [PR #78 description](https://github.com/justin212407/Conversations/pull/78).
+
+The successful run used the actual Gemini Free Tier configuration. Brief API
+and worker readiness 503s still recovered during that window. An earlier run
+reproduced intermittent provider unavailability despite valid model
+configuration. Those failures remain tracked in [#77](https://github.com/justin212407/Conversations/issues/77).
 The owner must separately confirm physical microphone input and audible replies.
 
 ## December 16 recording (unchanged historical media)
@@ -75,9 +94,9 @@ Actual project entitlement, natural Trial expiry/manual Free selection, redeploy
 Remaining release work is:
 
 1. Prove an accepted sustainable $0/no-card deployment route, with actual capacity, networking, lifecycle and quota evidence. If retaining Railway, verify actual Free activation, sustained usage/cap behavior, and the Free-selected region's latency/private networking; Trial placement is not a Free-region guarantee. Any architecture/availability change requires an explicit reviewed contract change.
-2. Complete durable hosted voice, physical microphone/hearing, reload/reconnect and fresh-session context acceptance.
-3. Publish/review the selected target configuration and [operational procedures](hosted-preview-operations.md); reconcile the final candidate's security, diagnostics, retention and recovery evidence.
-4. Finish the hosting research draft and close #24/#26 only against their criteria, then reconcile #15. Existing Convex data remain untouched.
+2. Classify the intermittent provider/readiness failures and verify physical microphone input and audible replies through the hosted reopen and fresh-session flow.
+3. Review the selected target configuration and [operational procedures](hosted-preview-operations.md). Reconcile final security, diagnostics, retention and recovery evidence. Grafana's stack still showed six days of temporary boost on December 22. Its published Free tier covers 14 days of retention, 10,000 monthly active metrics series and 50 GB of monthly trace ingestion. Confirm the effective base limits on the stack after the boost. [Free tier](https://grafana.com/products/cloud/free-tier/) · [Metrics](https://grafana.com/products/cloud/metrics/) · [Traces](https://grafana.com/products/cloud/traces/)
+4. Close #24 and #26 against the final receipts, then reconcile #15. Existing Convex data remain untouched.
 
 The private operator receipts are retained locally; they are not repository attachments or prerequisites for ordinary local development.
 The [hosting report](free-hosting-options.md), rehearsal comments on [#24](https://github.com/justin212407/Conversations/issues/24) and [#26](https://github.com/justin212407/Conversations/issues/26), and source-linked PRs provide the public record without publishing credentials or raw operator captures.
