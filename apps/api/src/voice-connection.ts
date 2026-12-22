@@ -915,22 +915,33 @@ export class VoiceConnection {
       let terminate: NodeJS.Timeout | undefined
       try {
         terminate = setTimeout(() => this.options.socket.terminate(), 100)
-        const results = await Promise.allSettled([
-          joined(Promise.all([this.serial, this.checkWork])),
-          ending,
+        const resources = Promise.allSettled([
+          this.serial,
+          this.checkWork,
           this.joinActivity(this.current),
-          joined(this.transportClosed),
+          this.transportClosed,
         ])
-        // Ending persistence may fail independently of otherwise joined resources.
-        if (
-          results.some(
-            (result, index) => index !== 1 && result.status === "rejected"
-          )
-        )
-          throw new VoiceProviderError("provider_error")
+        const [resourceResult, endingResult] = await Promise.allSettled([
+          joined(resources),
+          ending,
+        ])
         const receipt = { status, failureCode }
+        if (
+          resourceResult.status === "rejected" ||
+          resourceResult.value.some((result) => result.status === "rejected")
+        ) {
+          // The bounded wait can expire before an in-flight check or control
+          // task settles. Retain its original join and publish a receipt only
+          // after all resource cleanup succeeds. The sweep retries only storage.
+          if (resourceResult.status === "rejected")
+            void resources.then((results) => {
+              if (results.every((result) => result.status === "fulfilled"))
+                this.settlementReceipt = receipt
+            })
+          throw new VoiceProviderError("provider_error")
+        }
         try {
-          if (results[1]!.status === "rejected") throw results[1]!.reason
+          if (endingResult.status === "rejected") throw endingResult.reason
           await this.confirmSettlement(receipt, correlation)
         } catch (error) {
           // Only persistence remains: retrying this receipt cannot reopen owned I/O.

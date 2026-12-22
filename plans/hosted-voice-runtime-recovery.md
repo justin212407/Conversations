@@ -66,7 +66,12 @@ complete recurring-Free hosting or the owner's physical audio acceptance.
       retained without claiming completed hosted voice or physical hearing.
 - [x] Deployed key equality and local setup-only Live acceptance are verified
       without key output or provider/configuration changes.
-- [ ] Runtime cause is reproduced and distinguished from driver/upstream faults.
+- [x] A real voice API/DB regression reproduces the lost Stop settlement after a
+      delayed ownership check. The fix preserves the bounded 503, the pending
+      admission fence, and both completed messages, then settles with the
+      original work's completion proof. A repeated Stop reads the final state.
+- [ ] Hosted provider setup intermittency and independent readiness failures are
+      classified. Current evidence does not establish a resolver root cause.
 - [ ] Any necessary fix preserves ownership, privacy, timing, at-most-once
       inference and existing stored data, with meaningful targeted regression.
 - [ ] Required current checks and independent/free-model reviews pass.

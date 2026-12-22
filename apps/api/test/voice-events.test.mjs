@@ -671,6 +671,87 @@ test("durable-only settlement recovery counts each recorded cleanup attempt once
   assert.deepEqual(counted.sort(), [...recorded].sort())
 })
 
+test("Stop recovers after the original access check joins beyond the bounded wait", async (t) => {
+  const f = await fixture(t, { allowCloseFailure: true })
+  const c = (await f.create()).id
+  const s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s)
+  const a = await x.activity()
+  x.pcm(a)
+  x.send({ type: "activity.end", activityId: a.activityId })
+  await until(() => f.provider.transcriptions.length === 1)
+  f.provider.finish()
+  await until(() => x.frames.some((frame) => frame.type === "response.end"))
+  x.send({
+    type: "playback.finished",
+    sessionId: s,
+    activityId: a.activityId,
+    lastFrame: 1,
+  })
+  const owner = await f.store.provisionAccount("user_api_alice")
+  const readMessages = () => f.store.listMessages(owner.id, c)
+  await until(async () =>
+    (await readMessages()).every((m) => m.state === "completed")
+  )
+  const before = (await readMessages()).map(({ id, state, content }) => ({
+    id,
+    state,
+    content,
+  }))
+
+  const entered = deferred(),
+    release = deferred()
+  t.after(() => release.resolve())
+  const checkOwner = f.store.voice.checkOwner.bind(f.store.voice)
+  let held = false
+  let checked = false
+  f.store.voice.checkOwner = async (...args) => {
+    if (!held) {
+      held = true
+      const verified = await checkOwner(...args)
+      entered.resolve()
+      await release.promise
+      checked = true
+      return verified
+    }
+    return checkOwner(...args)
+  }
+  try {
+    await until(() => held)
+    await entered.promise
+    const stop = await f.request("POST", f.path(c, s) + "/end", {})
+    assert.equal(stop.statusCode, 503)
+    assert.equal(checked, false)
+    assert.equal((await f.store.voice.get(owner.id, c, s)).status, "ending")
+    assert.equal(
+      (await f.store.commands.activeOperation(owner.id, c)).operationId,
+      s
+    )
+  } finally {
+    release.resolve()
+  }
+
+  await until(
+    async () => (await f.store.voice.get(owner.id, c, s)).status === "ended"
+  )
+  assert.equal(checked, true)
+  assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
+  const repeat = await f.request("POST", f.path(c, s) + "/end", {})
+  assert.equal(repeat.statusCode, 200)
+  assert.equal(repeat.json().status, "ended")
+  assert.deepEqual(
+    (await readMessages()).map(({ id, state, content }) => ({
+      id,
+      state,
+      content,
+    })),
+    before
+  )
+  await f.app.close()
+  assert.equal(f.provider.responses.length, 1)
+  assert.equal(f.provider.transcriptions.length, 1)
+})
+
 test("playback control failures retain diagnostic dependency/conflict categories without changing product settlement", async (t) => {
   for (const mode of ["storage", "conflict"])
     await t.test(mode, async (t) => {
