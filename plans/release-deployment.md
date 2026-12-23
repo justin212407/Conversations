@@ -11,7 +11,7 @@ specs:
   - specs/behaviors/service-foundation.md
   - specs/behaviors/observability.md
 awaits:
-  - "Owner-accessible deployment target with verified zero-charge capacity for the accepted topology; Railway signup/access unavailable and documented Free limits do not fit the direct service mapping."
+  - "Sustainable no-payment hosting for the accepted services; Railway Trial preview was deployed and paused; actual Free activation, sustainable usage within the documented $5 credit, and Free-region latency/private networking remain unverified."
 issues: [26]
 ---
 
@@ -20,8 +20,8 @@ issues: [26]
 ## Scope
 
 Prepare production packaging and provider-neutral configuration for the existing separate web/API/worker/realtime services, then verify an authorized deployment.
-Railway remains the initial target.
-The current deliverables are the source-pinned [readiness investigation](../docs/deployment-readiness.md), the production `web` Dockerfile stages (`web-builder` and `web`), and the static and synthetic local packaging verification; no runtime behavior or architecture change is accepted through this plan.
+Railway was the initial Trial-preview target; a sustainable accepted release target remains unresolved.
+The current deliverables are the source-pinned [readiness investigation](../docs/deployment-readiness.md), the production `web` Dockerfile stages (`web-builder` and `web`), and the static and synthetic local packaging verification, supplemented by the dated Trial evidence below; no runtime behavior or architecture change is accepted through this plan.
 Parent owns release integration and acceptance.
 Cutover/data-retirement and production-observability work remain with their assigned owners.
 
@@ -58,13 +58,32 @@ Cutover/data-retirement and production-observability work remain with their assi
 
 ## Risks / unknowns
 
-- Direct six-service/two-volume topology exceeds documented Railway Free limits.
+- The original direct six-service/two-volume topology exceeded the limits recorded in the initial investigation; the later external-datastore Trial topology and current plan entitlement require separate verification.
   Trial capacity/time limits are not an accepted workaround.
-- Production `web` Docker packaging (`web-builder` and `web` stages in `Dockerfile`) and static checks (`scripts/test/deployment-packaging.test.mjs`) passed local synthetic `colima` builds and non-root `/sign-in` smoke startup; cloud target build/rollout remains unrun.
+- Production `web` Docker packaging (`web-builder` and `web` stages in `Dockerfile`) and static checks (`scripts/test/deployment-packaging.test.mjs`) passed local synthetic `colima` builds and non-root `/sign-in` smoke startup; cloud target build/rollout was unrun at the original investigation; later Trial deployments are separately recorded below.
 - Private address-family compatibility (`redisConnectionOptions` in `packages/service-runtime/src/config.ts` omits `family` and query forwarding), actual proxy behavior and provider outbound availability require target evidence.
 - Existing local lifecycle verification does not establish cloud persistence, backup restore, authentication domains or deployed diagnostics.
 
 ## Notes
+
+Reconciliation, 2026-12-21: PRs #71–#74 supplied diagnostics, managed datastore
+TLS, standalone backend packaging, strict Clerk proxy issuer support and a
+bounded realtime timeout correction. The authorized Trial preview ran hosted
+text/security/restart/restore checks before its backends were deliberately paused.
+See [dated evidence](../docs/hosted-preview-evidence.md) and the
+[Trial operations procedure](../docs/hosted-preview-operations.md).
+The December 21 primary-source recheck corrected the stale $1 allowance to $5
+recurring Free credit; the $4.70 forecast may fit with only about $0.30 headroom.
+Actual Free activation, sustained usage/cap behavior and Free-region latency/private
+networking remain unverified; no consolidation or polling rewrite follows merely
+from the old allowance comparison.
+The reviewed December 23 backend preserved both assistant replies when Stop
+overlapped playback settlement in the generated-input rehearsal. The owner
+heard both replies on the earlier backend, which saved both as interrupted.
+The physical retest of saved completion, intermittent readiness/provider
+behavior and recurring Free qualification remain open. [Dated voice receipts](../docs/hosted-preview-evidence.md#hosted-voice-results)
+The production acceptance boxes stay open. The original cloud investigation
+below is historical.
 
 Investigation started from `39757767249e574fd7ba4ca3e25afaec3f209126`.
 Production `web` Docker stages (`web-builder` -> `web`) were added to `Dockerfile` as the final non-root production target while keeping `services` and `frontend` intact for `docker-compose.yml`, and static packaging checks were added in `scripts/test/deployment-packaging.test.mjs` (pass with `services:gate-lint` 0 warnings).

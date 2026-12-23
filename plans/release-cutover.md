@@ -52,4 +52,8 @@ Coordinate local Compose and deployed verification with the work that owns those
 
 Bounded product-entrypoint implementation verified and merged in PR #55 (`1e1bb08c86fc1659a3a71493d0b2ba43ac476152`): scoped `pnpm build` (with synthetic public web configuration and no Convex configuration), `pnpm typecheck`, `pnpm lint`, `node --test scripts/test/product-entrypoints.test.mjs` (4 tests), `pnpm services:gate-lint`, unit tests for `@conversations/shared` (7), `@conversations/service-runtime` (105), `@conversations/voice-provider` (85), and `web` (44), `pnpm legacy:test` (7 Vitest + 2 Node), and post-fix offline `pnpm --filter widget typecheck` plus `pnpm --filter widget build` (after resolving the single inherited `widget-footer.tsx:27` TS2367 type-only bug).
 Dedicated fresh PostgreSQL migration, empty-history, restart recovery, isolated backup/restore, and compatible-revision rollback rehearsals passed on 2026-12-10 against `1e1bb08c86fc1659a3a71493d0b2ba43ac476152` (recorded in [local operations](../docs/local-operations.md)).
-Status remains `in-progress` because deployed production HTTPS/WSS, proxy, private-network, secret-handling, and observability verification are not yet executed.
+The [hosted preview](../docs/hosted-preview-evidence.md) exercised those
+boundaries in the cardless Trial. The December 22 reviewed backend completed
+generated voice, reload and contextual resume followed by text. Status stays
+`in-progress` pending the accepted hosting target, the final operational
+receipts and the owner's physical audio verification.
