@@ -1,6 +1,6 @@
 # Hosted Slice 1 preview: evidence and release gaps
 
-Evidence reconciled on **2026-12-22** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
+Evidence reconciled on **2026-12-24 IST** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
 The preview is a time-limited, cardless Railway Trial with a Vercel Hobby frontend and external Free datastores/diagnostics.
 It is not an accepted permanent production deployment.
 
@@ -66,7 +66,25 @@ The successful run used the actual Gemini Free Tier configuration. Brief API
 and worker readiness 503s still recovered during that window. An earlier run
 reproduced intermittent provider unavailability despite valid model
 configuration. Those failures remain tracked in [#77](https://github.com/justin212407/Conversations/issues/77).
-The owner must separately confirm physical microphone input and audible replies.
+
+In the December 23 owner test, the microphone and speaker path worked and the
+fresh session and typed reply both recalled the test code. Both assistant voice
+rows saved as interrupted without a playback acknowledgement. The Stop race
+regression reproduced that durable state by holding a received exact
+acknowledgement during shutdown. [Issue #77](https://github.com/justin212407/Conversations/issues/77)
+
+After the fix, the reviewed backend `234fe002416ce06dc96014765ff92ca59917a28a`
+with web `42eb50b5` passed both generated voice turns with Stop triggered
+immediately after each acknowledgement send. PostgreSQL retained six ordered
+completed rows, with exact final-frame acknowledgements 11/11 and 14/14.
+Reload, list/reopen, new-session recall and text continuation passed. Three
+Stop requests returned 503 while shutdown was pending. Both sessions settled
+and the replies remained completed. The synthetic conversation and account
+were cleaned up and the preview was paused. [PR #79 and hosted recording](https://github.com/justin212407/Conversations/pull/79)
+
+A later owner window reached Connected and enabled Start voice. It expired
+before the fresh conversation recorded a turn. The hosted physical check of
+saved assistant completion remains open.
 
 ## December 16 recording (unchanged historical media)
 
@@ -94,7 +112,7 @@ Actual project entitlement, natural Trial expiry/manual Free selection, redeploy
 Remaining release work is:
 
 1. Prove an accepted sustainable $0/no-card deployment route, with actual capacity, networking, lifecycle and quota evidence. If retaining Railway, verify actual Free activation, sustained usage/cap behavior, and the Free-selected region's latency/private networking; Trial placement is not a Free-region guarantee. Any architecture/availability change requires an explicit reviewed contract change.
-2. Classify the intermittent provider/readiness failures and verify physical microphone input and audible replies through the hosted reopen and fresh-session flow.
+2. Classify the intermittent provider/readiness failures. Verify that both audible replies save as completed after Stop through a hosted physical microphone, reload and reopen test.
 3. Review the selected target configuration and [operational procedures](hosted-preview-operations.md). Reconcile final security, diagnostics, retention and recovery evidence. Grafana's stack still showed six days of temporary boost on December 22. Its published Free tier covers 14 days of retention, 10,000 monthly active metrics series and 50 GB of monthly trace ingestion. Confirm the effective base limits on the stack after the boost. [Free tier](https://grafana.com/products/cloud/free-tier/) · [Metrics](https://grafana.com/products/cloud/metrics/) · [Traces](https://grafana.com/products/cloud/traces/)
 4. Close #24 and #26 against the final receipts, then reconcile #15. Existing Convex data remain untouched.
 

@@ -41,25 +41,24 @@ paused preview, or complete production acceptance.
    product name Conversations and do not migrate the working auth issuer.
 4. Verify document consistency, formatting and links; obtain independent
    specification/standards and free-model review before publishing the update.
-5. Keep #24, #26, and #15 open. Keep the hosting draft blocked while the accepted
-   permanent no-payment hosting route remains unverified.
+5. Publish the dated preview evidence and operator runbook. Keep the accepted
+   deployment and its verification tracked in #77, #24, #26 and #15.
 
 ## Validation
 
 - [x] Preview evidence distinguishes the December 15 rehearsal from December 16
       fixes and pause, with source revisions and public media references.
-- [x] Voice evidence records the earlier failed transcription, zero output audio
-      and missing playback acknowledgement. It also records the December 22
-      reviewed candidate's completed generated voice, both Stops, durable
-      context and text. The owner's physical microphone and hearing check
-      remains pending.
+- [x] Voice evidence records the earlier transcription failure, the interrupted
+      assistant rows in the owner test, and the completed generated speech, Stop,
+      context and text results after the fixes. The physical retest of saved
+      completion remains open.
 - [x] Hosting research records measured usage, corrected current Free terms and actual entitlement uncertainty and labels
       the paused preview and old quota observations by date.
 - [x] Runbook covers migration-first admission, service-specific secret scopes,
       private/public ports, bounded resume/pause, rollback and isolated restore.
 - [x] README and unfinished plans link current evidence without reopening frozen
       completed plans or claiming production completion.
-- [ ] Free-name research distinguishes provider/community subdomains from owned
+- [x] Free-name research distinguishes provider/community subdomains from owned
       registrable domains, with approval/DNS limitations and no assumed signup.
 - [ ] Formatting, source/receipt checks, independent reviews, free-model review,
       and current PR metadata pass; media remains embedded and honestly labelled.
@@ -98,6 +97,11 @@ generated-input hosted receipt and the current Grafana boost observation. The
 README and the release deployment, cutover and production-observability plans
 now reflect that scope. The documentation still records the remaining release
 gates. The public recordings remain in their originating pull requests.
+
+December 23 added the owner test and merged playback settlement fix in PR #79.
+The dated receipts record verified hearing, the earlier interruption, and the
+successful generated-input regression on the fixed backend. The owner rerun,
+intermittent provider readiness and recurring hosting stay with release tracking.
 
 ## Follow-ups
 

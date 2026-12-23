@@ -77,10 +77,11 @@ recurring Free credit; the $4.70 forecast may fit with only about $0.30 headroom
 Actual Free activation, sustained usage/cap behavior and Free-region latency/private
 networking remain unverified; no consolidation or polling rewrite follows merely
 from the old allowance comparison.
-The December 22 run completed deployed generated voice, context after reload
-and reopen, both Stops and text continuation on the reviewed fix. Physical
-hearing, intermittent readiness/provider behavior and recurring Free
-qualification remain open. See [the December 22 receipt](../docs/hosted-preview-evidence.md#hosted-voice-results).
+The reviewed December 23 backend preserved both assistant replies when Stop
+overlapped playback settlement in the generated-input rehearsal. The owner
+heard both replies on the earlier backend, which saved both as interrupted.
+The physical retest of saved completion, intermittent readiness/provider
+behavior and recurring Free qualification remain open. [Dated voice receipts](../docs/hosted-preview-evidence.md#hosted-voice-results)
 The production acceptance boxes stay open. The original cloud investigation
 below is historical.
 
