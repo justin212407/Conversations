@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 depends:
   [authenticated-diagnostics, managed-datastore-profile, preview-packaging]
 specs:
@@ -7,6 +7,7 @@ specs:
   - specs/behaviors/observability.md
   - specs/behaviors/managed-datastore-profile.md
 issues: [15, 24, 26]
+pr: 63
 ---
 
 # Plan: Reconcile hosted preview evidence and remaining release gates
@@ -78,10 +79,9 @@ Baseline main: `42eb50b5fa0d803c1fac99652089f6c01f58afd6` (PR #74).
 Existing research draft: PR #63. No application or provider mutation is part of
 this reconciliation.
 
-Documentation implementation and scoped formatting/relative-link checks completed
-on December 21. Independent reviews, free-model review and public PR metadata
-refresh remain for the parent owner before closeout; this plan stays in-progress.
-The original December 16 media are retained without claiming a new acceptance run.
+The December 21 documentation pass established the source and link checks.
+Final-head review and CI evidence are recorded in the PR body. The original
+December 16 media remain linked to their dated text and authorization-entry scope.
 
 Validation wording amended December 21 before closeout: the original plan assumed
 a current $1 recurring allowance. The December 21 primary-source recheck of the
@@ -105,5 +105,8 @@ intermittent provider readiness and recurring hosting stay with release tracking
 
 ## Follow-ups
 
-Tracked as #26 sustainable zero-payment deployment and completed live voice
-acceptance, #24 final deployed security/operations, then #15 epic closure.
+- #77 tracks the physical playback settlement retest and intermittent readiness.
+- [Release deployment](release-deployment.md) owns recurring Free capacity,
+  private-network reachability and release acceptance for #26.
+- [Production observability](release-production-observability.md) owns the final
+  security and operational evidence for #24 and the release closeout in #15.
