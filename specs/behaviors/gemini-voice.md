@@ -44,6 +44,8 @@ Stop is idempotent and enters ending. Keep the admission fence until owned provi
 
 A bounded Stop wait can end while an already started access check, control task, or socket close is still settling. Keep those resources and the admission fence owned while they are pending. If all of the original work later proves successful cleanup, resume only the durable confirmation of that session through the existing recovery sweep. Do not repeat a close, restart provider work, or allow an access result to reopen the stopped session. An explicit resource join failure remains a failure. Preserve completed messages and require real cleanup proof before releasing admission.
 
+A cleanup attempt may use the durable ending transition it already confirmed when it settles that same session. A recovery attempt confirms ending before settlement when the original transition may have failed. A repeated Stop may return an immutable terminal result from its owned transaction immediately. A nonterminal response retains the admission fence until durable settlement.
+
 Reload/reopen reads PostgreSQL history and the active operation. It never silently reconnects a microphone or starts a model response. An unresolved voice session exposes Stop/Check status; a later explicit new session receives the same conversation's completed context. Voice failures resume via a new controlled voice session, not text-worker retry. Text remains usable after voice ends or microphone/provider failure clears admission.
 
 ## Authentication and resource bounds
