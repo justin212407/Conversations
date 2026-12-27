@@ -450,6 +450,108 @@ test("voice classification preserves generic dependency/domain failures, primary
   assert.ok(!logs.join("").includes("PRIVATE_DATABASE_ERROR_CANARY"))
 })
 
+test("voice Stop reuses its durable ending and terminal results", async (t) => {
+  const f = await fixture(t)
+  const c = (await f.create()).id,
+    s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s)
+  const activity = await x.activity()
+  x.pcm(activity)
+  x.send({ type: "activity.end", activityId: activity.activityId })
+  await until(() => f.provider.transcriptions.length === 1)
+  f.provider.finish()
+  await until(() => x.frames.some((frame) => frame.type === "response.end"))
+  x.send({
+    type: "playback.finished",
+    sessionId: s,
+    activityId: activity.activityId,
+    lastFrame: 1,
+  })
+  const owner = await f.store.provisionAccount("user_api_alice")
+  const messages = () => f.store.listMessages(owner.id, c)
+  await until(async () =>
+    (await messages()).every((m) => m.state === "completed")
+  )
+  const before = await messages()
+  assert.equal(before.length, 2)
+
+  const requestEnd = f.store.voice.requestEnd.bind(f.store.voice)
+  let endingTransactions = 0
+  f.store.voice.requestEnd = async (...args) => {
+    endingTransactions++
+    return requestEnd(...args)
+  }
+  x.send({ type: "session.stop" })
+  await until(
+    async () => (await f.store.voice.get(owner.id, c, s)).status === "ended"
+  )
+  const firstStopTransactions = endingTransactions
+
+  const get = f.store.voice.get.bind(f.store.voice)
+  let terminalRetryReads = 0
+  f.store.voice.get = async (...args) => {
+    terminalRetryReads++
+    return get(...args)
+  }
+  const repeated = await f.request("POST", f.path(c, s) + "/end", {})
+  assert.equal(repeated.statusCode, 200)
+  assert.equal(repeated.json().status, "ended")
+  assert.deepEqual(await messages(), before)
+  assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
+  assert.equal(f.provider.transcriptions.length, 1)
+  assert.deepEqual(
+    { firstStopTransactions, terminalRetryReads },
+    {
+      firstStopTransactions: 1,
+      terminalRetryReads: 0,
+    }
+  )
+})
+
+test("voice Stop recovery confirms ending after the original transaction fails", async (t) => {
+  const f = await fixture(t)
+  const c = (await f.create()).id,
+    s = (await f.start(c)).json().sessionId
+  const x = await f.open(c, s)
+  const owner = await f.store.provisionAccount("user_api_alice")
+  const requestEnd = f.store.voice.requestEnd.bind(f.store.voice)
+  const settle = f.store.voice.settle.bind(f.store.voice)
+  let endingAvailable = false,
+    failures = 0,
+    settlements = 0
+  t.after(() => {
+    endingAvailable = true
+  })
+  f.store.voice.requestEnd = async (...args) => {
+    if (!endingAvailable) {
+      failures++
+      throw new Error("Synthetic unavailable ending transaction")
+    }
+    return requestEnd(...args)
+  }
+  f.store.voice.settle = async (...args) => {
+    assert.equal((await f.store.voice.get(owner.id, c, s)).status, "ending")
+    settlements++
+    return settle(...args)
+  }
+
+  x.send({ type: "session.stop" })
+  try {
+    await until(() => failures > 0)
+    const active = await f.store.commands.activeOperation(owner.id, c)
+    assert.equal(active?.operationId, s)
+    assert.equal(settlements, 0)
+  } finally {
+    endingAvailable = true
+  }
+  await until(
+    async () => (await f.store.voice.get(owner.id, c, s)).status === "ended"
+  )
+  assert.equal(settlements, 1)
+  assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
+  assert.equal(f.provider.responses.length, 0)
+})
+
 test("one failed provider join records one cleanup outcome without a fallback dependency counter", async (t) => {
   const capture = recordedDiagnostics()
   const f = await fixture(t, {

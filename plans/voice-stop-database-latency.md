@@ -29,11 +29,11 @@ under #80.
 
 ## Validation
 
-- [ ] The clean shutdown regression fails on repeated database work before the
+- [x] The clean shutdown regression fails on repeated database work before the
       fix and passes afterward.
-- [ ] Resource join failure still retains the admission fence, and storage
+- [x] Resource join failure still retains the admission fence, and storage
       recovery tolerates failure of the original ending write.
-- [ ] Existing timeout, expiry and exact-frame playback scenarios pass.
+- [x] Existing timeout, expiry and exact-frame playback scenarios pass.
 - [ ] Collect current review and CI evidence for the final patch.
 - [ ] Compare hosted Stop timing and preserved durable completion against the
       baseline.

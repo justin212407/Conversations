@@ -298,8 +298,9 @@ export function createVoiceRelay(options: {
         sessionId,
         correlation
       )
-      if (session.status === "ending")
-        await connections.get(session.sessionId)?.finish("ended")
+      // requestEnd returns a durable terminal result or the current ending state.
+      if (session.status !== "ending") return session
+      await connections.get(session.sessionId)?.finish("ended")
       return store.voice.get(accountId, conversationId, sessionId)
     },
     bind(value: Server) {

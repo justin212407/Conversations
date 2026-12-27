@@ -821,12 +821,6 @@ export class VoiceConnection {
     correlation?: RequestCorrelation
   ) {
     const g = this.options.grant
-    await this.options.store.voice.requestEnd(
-      g.accountId,
-      g.conversationId,
-      g.sessionId,
-      correlation
-    )
     try {
       await this.options.store.voice.settle(
         ...this.owner(),
@@ -864,8 +858,17 @@ export class VoiceConnection {
     if (this.settlementRecovery) return this.settlementRecovery
     const receipt = this.settlementReceipt
     if (!receipt) return Promise.resolve()
-    const recover = (correlation?: RequestCorrelation) =>
-      this.confirmSettlement(receipt, correlation)
+    const recover = async (correlation?: RequestCorrelation) => {
+      const { accountId, conversationId, sessionId } = this.options.grant
+      // The original ending transaction may have failed before recovery began.
+      await this.options.store.voice.requestEnd(
+        accountId,
+        conversationId,
+        sessionId,
+        correlation
+      )
+      await this.confirmSettlement(receipt, correlation)
+    }
     const requestId = randomUUID()
     this.settlementRecovery = (
       this.options.diagnostics
