@@ -500,56 +500,72 @@ test("voice Stop reuses its durable ending and terminal results", async (t) => {
   assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
   assert.equal(f.provider.transcriptions.length, 1)
   assert.deepEqual(
-    { firstStopTransactions, terminalRetryReads },
+    {
+      firstStopTransactions,
+      terminalRetryTransactions: endingTransactions - firstStopTransactions,
+      terminalRetryReads,
+    },
     {
       firstStopTransactions: 1,
+      terminalRetryTransactions: 1,
       terminalRetryReads: 0,
     }
   )
 })
 
 test("voice Stop recovery confirms ending after the original transaction fails", async (t) => {
-  const f = await fixture(t)
-  const c = (await f.create()).id,
-    s = (await f.start(c)).json().sessionId
-  const x = await f.open(c, s)
-  const owner = await f.store.provisionAccount("user_api_alice")
-  const requestEnd = f.store.voice.requestEnd.bind(f.store.voice)
-  const settle = f.store.voice.settle.bind(f.store.voice)
-  let endingAvailable = false,
-    failures = 0,
-    settlements = 0
-  t.after(() => {
-    endingAvailable = true
-  })
-  f.store.voice.requestEnd = async (...args) => {
-    if (!endingAvailable) {
-      failures++
-      throw new Error("Synthetic unavailable ending transaction")
-    }
-    return requestEnd(...args)
-  }
-  f.store.voice.settle = async (...args) => {
-    assert.equal((await f.store.voice.get(owner.id, c, s)).status, "ending")
-    settlements++
-    return settle(...args)
-  }
+  for (const expiry of ["before expiry", "after expiry"])
+    await t.test(expiry, async (t) => {
+      const expired = expiry === "after expiry"
+      const f = await fixture(t)
+      const c = (await f.create()).id,
+        s = (await f.start(c)).json().sessionId
+      const x = await f.open(c, s)
+      const owner = await f.store.provisionAccount("user_api_alice")
+      const get = () => f.store.voice.get(owner.id, c, s)
+      const requestEnd = f.store.voice.requestEnd.bind(f.store.voice)
+      const settle = f.store.voice.settle.bind(f.store.voice)
+      let endingAvailable = false,
+        failures = 0,
+        settlements = 0
+      t.after(() => {
+        endingAvailable = true
+      })
+      f.store.voice.requestEnd = async (...args) => {
+        if (!endingAvailable) {
+          failures++
+          throw new Error("Synthetic unavailable ending transaction")
+        }
+        return requestEnd(...args)
+      }
+      f.store.voice.settle = async (...args) => {
+        assert.equal((await get()).status, expired ? "interrupted" : "ending")
+        const session = await settle(...args)
+        settlements++
+        return session
+      }
 
-  x.send({ type: "session.stop" })
-  try {
-    await until(() => failures > 0)
-    const active = await f.store.commands.activeOperation(owner.id, c)
-    assert.equal(active?.operationId, s)
-    assert.equal(settlements, 0)
-  } finally {
-    endingAvailable = true
-  }
-  await until(
-    async () => (await f.store.voice.get(owner.id, c, s)).status === "ended"
-  )
-  assert.equal(settlements, 1)
-  assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
-  assert.equal(f.provider.responses.length, 0)
+      x.send({ type: "session.stop" })
+      try {
+        await until(() => failures > 0)
+        const active = await f.store.commands.activeOperation(owner.id, c)
+        assert.equal(active?.operationId, s)
+        assert.equal(settlements, 0)
+        if (expired)
+          await f.pool.query(
+            "UPDATE voice_sessions SET created_at=clock_timestamp()-interval '10 minutes', join_expires_at=clock_timestamp()-interval '9 minutes', expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+            [s]
+          )
+      } finally {
+        endingAvailable = true
+      }
+      await until(() => settlements === 1)
+      const session = await get()
+      assert.equal(session.status, expired ? "interrupted" : "ended")
+      assert.equal(session.failureCode, expired ? "expired" : null)
+      assert.equal(await f.store.commands.activeOperation(owner.id, c), null)
+      assert.equal(f.provider.responses.length, 0)
+    })
 })
 
 test("one failed provider join records one cleanup outcome without a fallback dependency counter", async (t) => {
