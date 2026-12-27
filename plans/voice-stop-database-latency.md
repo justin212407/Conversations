@@ -1,8 +1,9 @@
 ---
-status: in-progress
+status: done
 depends: [gemini-voice-acceptance]
 specs: [specs/behaviors/gemini-voice.md]
 issues: [80, 77]
+pr: 81
 ---
 
 # Plan: Reduce database round trips during voice Stop
@@ -37,3 +38,19 @@ under #80.
 - [ ] Collect current review and CI evidence for the final patch.
 - [ ] Compare hosted Stop timing and preserved durable completion against the
       baseline.
+
+## Notes
+
+The focused regression counted two ending transactions and one extra terminal
+retry read on the baseline. The patched path uses one ending transaction in
+each of the clean socket shutdown and terminal HTTP retry, with zero retry
+reads. Recovery separately covers failure of the original ending write
+before and after session expiry.
+
+The PR body records the exact final review and CI evidence. Hosted timing
+requires a deployment of the reviewed implementation.
+
+## Follow-ups
+
+- Issue [#80](https://github.com/justin212407/Conversations/issues/80) — compare
+  hosted Stop timings and measure the separate Start and reply paths.
