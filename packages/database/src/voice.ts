@@ -98,9 +98,14 @@ function validateProof(proof: VoiceResponseProof) {
   validateContent(proof.content, 64000)
 }
 
+const clockMilliseconds =
+  sql<number>`floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint`.mapWith(
+    Number
+  )
+
 async function clock(tx: Transaction) {
   const result = await tx.execute<{ milliseconds: string }>(
-    sql`SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS milliseconds`
+    sql`SELECT ${clockMilliseconds} AS milliseconds`
   )
   const milliseconds = Number(result.rows[0]?.milliseconds)
   if (!Number.isSafeInteger(milliseconds))
@@ -149,20 +154,27 @@ export class VoiceSessions {
       !isUuid(token) ||
       (session.status !== "active" &&
         !(session.status === "ending" && playbackExpiresAt !== undefined)) ||
-      session.ownerToken !== token.toLowerCase() ||
-      Math.min(session.expiresAt.getTime(), playbackExpiresAt ?? Infinity) <=
-        (await clock(tx)).getTime()
+      session.ownerToken !== token.toLowerCase()
     )
       throw new ConversationConflict()
     const [operation] = await tx
-      .select()
+      .select({
+        kind: operations.kind,
+        status: operations.status,
+        executionToken: operations.executionToken,
+        checkedAt: clockMilliseconds,
+      })
       .from(operations)
       .where(eq(operations.id, session.id))
+    if (operation && !Number.isSafeInteger(operation.checkedAt))
+      throw new Error("Voice clock unavailable")
     if (
       !operation ||
       operation.kind !== "voice" ||
       operation.status !== "running" ||
-      operation.executionToken !== session.ownerToken
+      operation.executionToken !== session.ownerToken ||
+      Math.min(session.expiresAt.getTime(), playbackExpiresAt ?? Infinity) <=
+        operation.checkedAt
     )
       throw new ConversationConflict()
   }

@@ -55,6 +55,51 @@ const proof = (content = "Ready", lastFrame = 3) => ({
 })
 const identity = (a) => [a.activityId, a.receiptId]
 
+test("owned voice input and transcription each verify the operation and clock in one read", async (t) => {
+  const f = await active(t)
+  const { activity } = await f.store.voice.registerActivity(
+    ...f.owned,
+    randomUUID()
+  )
+  const queries = []
+  const restore = new Map()
+  const record = (client) => {
+    if (restore.has(client)) return
+    const query = client.query
+    restore.set(client, query)
+    client.query = (...args) => {
+      const statement = typeof args[0] === "string" ? args[0] : args[0]?.text
+      if (statement) queries.push(statement.toLowerCase())
+      return query.apply(client, args)
+    }
+  }
+  f.pool.on("acquire", record)
+  const ownershipReads = () =>
+    queries.filter(
+      (query) =>
+        query.startsWith("select") &&
+        (query.includes('from "operations"') ||
+          query.includes("floor(extract(epoch from clock_timestamp())"))
+    )
+  try {
+    const ended = await f.store.voice.endInput(
+      ...f.owned,
+      ...identity(activity)
+    )
+    assert.equal(ended.status, "processing")
+    const endReads = ownershipReads().length
+    queries.length = 0
+    await f.store.voice.commitUser(...f.owned, ...identity(activity), "Ready.")
+    assert.deepEqual(
+      { endReads, commitReads: ownershipReads().length },
+      { endReads: 1, commitReads: 1 }
+    )
+  } finally {
+    f.pool.off("acquire", record)
+    for (const [client, query] of restore) client.query = query
+  }
+})
+
 test("voice admission and exclusive claim converge replay while fencing text/mutation and preserving global request identity", async (t) => {
   const f = await setup(t),
     request = randomUUID()
