@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 import type { Redis } from "ioredis"
-import type { ConversationStore } from "@conversations/database"
+import type { Account, ConversationStore } from "@conversations/database"
 import type { VoiceConfig } from "@conversations/service-runtime"
 import {
   VOICE_LIMITS,
@@ -86,7 +86,7 @@ export function createVoiceGrants(options: {
   return {
     check,
     async issue(
-      accountId: string,
+      account: Pick<Account, "id" | "clerkSubject">,
       conversationId: string,
       sessionId: string,
       origin: string | undefined,
@@ -95,10 +95,10 @@ export function createVoiceGrants(options: {
     ) {
       if (!originAllowed(origin)) throw new AuthenticationError()
       const verified = await authenticateSession(authorization, options.auth)
-      const account = await options.store.provisionAccount(verified.subject)
-      if (account.id !== accountId) throw new AuthenticationError()
+      if (account.clerkSubject !== verified.subject)
+        throw new AuthenticationError()
       const session = await options.store.voice.get(
-        accountId,
+        account.id,
         conversationId,
         sessionId
       )

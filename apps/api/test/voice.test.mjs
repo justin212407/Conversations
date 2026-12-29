@@ -141,6 +141,27 @@ test("missing provider/config rejects new admission and tickets while owned stat
   )
 })
 
+test("audio-ticket issuance provisions its authenticated account once", async (t) => {
+  const f = await fixture(t)
+  const { c, s } = await admitted(f)
+  const provision = f.store.provisionAccount.bind(f.store)
+  let provisions = 0
+  f.store.provisionAccount = async (subject) => {
+    provisions++
+    return provision(subject)
+  }
+
+  const issued = await f.ticket(c, s)
+  assert.equal(issued.statusCode, 201)
+  assert.equal(provisions, 1)
+
+  const socket = await f.open(c, s, { issued: issued.json() })
+  assert.ok(provisions > 1, "the audio claim still verifies the account")
+  assert.equal(f.provider.responses.length, 0)
+  socket.ws.close()
+  await until(async () => terminal(await session(f, c, s)))
+})
+
 test("one-use audio grants bind account, conversation, exact Origin, expiry and a single durable owner", async (t) => {
   const f = await fixture(t),
     { c, s } = await admitted(f)
