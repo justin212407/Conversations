@@ -1,8 +1,9 @@
 ---
-status: in-progress
+status: done
 depends: [voice-start-ticket-latency]
 specs: [specs/behaviors/gemini-voice.md]
 issues: [84, 80]
+pr: 85
 ---
 
 # Reduce database waiting before voice playback
@@ -32,4 +33,15 @@ Gemini timing and the hosted comparison remain under #80.
       and commit-before-audio behavior.
 - [x] A controlled browser comparison records the end-to-first-audio change
       while preserving completed transcripts.
-- [ ] Final review and CI pass.
+
+## Notes
+
+PostgreSQL tests counted two reads before the change and one afterward per
+activity operation. With a 180 ms delay injected into each scoped read,
+median browser time to first scheduled audio fell from 744 ms to 384 ms.
+The pull request records review and CI for the final revision.
+
+## Follow-ups
+
+- [#80](https://github.com/justin212407/Conversations/issues/80) tracks
+  hosted timing and provider latency.
