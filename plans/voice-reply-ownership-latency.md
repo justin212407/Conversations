@@ -26,10 +26,10 @@ Gemini timing and the hosted comparison remain under #80.
 
 ## Validation
 
-- [ ] Clock and ownership statement counts reproduce the extra round trip
+- [x] Clock and ownership statement counts reproduce the extra round trip
       and pass with the combined read.
-- [ ] Backend tests preserve durable owner, receipt, Stop, playback deadline
+- [x] Backend tests preserve durable owner, receipt, Stop, playback deadline
       and commit-before-audio behavior.
-- [ ] A controlled browser comparison records the end-to-first-audio change
+- [x] A controlled browser comparison records the end-to-first-audio change
       while preserving completed transcripts.
 - [ ] Final review and CI pass.
