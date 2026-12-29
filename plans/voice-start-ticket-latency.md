@@ -24,8 +24,8 @@ before Listening. Hosted startup timing and reply latency remain under #80.
 
 ## Validation
 
-- [ ] Red/green route regression shows two provisions before and one after.
-- [ ] Audio socket attaches to the right owner with no provider calls before
+- [x] Red/green route regression shows two provisions before and one after.
+- [x] Audio socket attaches to the right owner with no provider calls before
       speech. Existing authorization, expiry and ticket replay checks pass.
-- [ ] Controlled browser comparison captures the removed wait.
+- [x] Controlled browser comparison captures the removed wait.
 - [ ] Review and CI pass at the final revision.

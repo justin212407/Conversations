@@ -4,6 +4,7 @@ import type { Duplex } from "node:stream"
 import type { Redis } from "ioredis"
 import {
   ConversationConflict,
+  type Account,
   type ConversationStore,
 } from "@conversations/database"
 import type { Diagnostics, VoiceConfig } from "@conversations/service-runtime"
@@ -269,7 +270,7 @@ export function createVoiceRelay(options: {
       return store.voice.get(accountId, conversationId, sessionId)
     },
     async issueTicket(
-      accountId: string,
+      account: Pick<Account, "id" | "clerkSubject">,
       conversationId: string,
       sessionId: string,
       origin: string | undefined,
@@ -278,7 +279,7 @@ export function createVoiceRelay(options: {
     ) {
       const usable = available()
       return usable.grants.issue(
-        accountId,
+        account,
         conversationId,
         sessionId,
         origin,

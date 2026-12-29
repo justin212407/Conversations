@@ -237,11 +237,12 @@ export function createApi(
       )
       accounts.set(request, await store.provisionAccount(subject))
     })
-    const accountId = (request: object) => {
+    const authenticatedAccount = (request: object) => {
       const account = accounts.get(request)
       if (!account) throw new AuthenticationError()
-      return account.id
+      return account
     }
+    const accountId = (request: object) => authenticatedAccount(request).id
     if (voice) {
       const scope = (value: unknown) => {
         const params = object(value, ["id", "sessionId"])
@@ -292,7 +293,7 @@ export function createApi(
             .code(201)
             .send(
               await voice.issueTicket(
-                accountId(request),
+                authenticatedAccount(request),
                 ...scope(request.params),
                 request.headers.origin,
                 request.headers.authorization,
