@@ -1,8 +1,9 @@
 ---
-status: in-progress
+status: done
 depends: [voice-stop-database-latency]
 specs: [specs/behaviors/gemini-voice.md]
 issues: [82, 80]
+pr: 83
 ---
 
 # Reduce repeated account provisioning on Start voice
@@ -29,3 +30,16 @@ before Listening. Hosted startup timing and reply latency remain under #80.
       speech. Existing authorization, expiry and ticket replay checks pass.
 - [x] Controlled browser comparison captures the removed wait.
 - [ ] Review and CI pass at the final revision.
+
+## Notes
+
+The route regression counted two account provisions on the baseline and one
+after the change. With the same 300 ms delay injected in each audio-ticket
+account provision, the median request fell from 613 ms to 311 ms and the
+median rendered click-to-Listening fell from 731 ms to 420 ms. The final
+review and CI receipts are recorded in the PR.
+
+## Follow-ups
+
+- Issue [#80](https://github.com/justin212407/Conversations/issues/80) — verify
+  hosted Start and Stop timings and measure the reply stages.
