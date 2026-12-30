@@ -2,7 +2,7 @@
 
 Conversations is a voice-first AI workspace for individual developers. Sign in, create a conversation, speak or type, then reopen it with durable history and context.
 
-The core conversation implementation is merged. The hosted preview passed generated speech, durable context and text continuation. The Railway backends pause between Trial rehearsals. The physical retest of saved voice completion, intermittent hosted readiness and recurring no-payment hosting remain open.
+The core conversation implementation is merged. The cardless Trial preview passed generated speech and the owner's microphone and speaker retest, including saved replies after Stop, reload and reopening. The Railway backends pause between rehearsals. Intermittent hosted failures, the latency comparison and recurring no-payment hosting remain open.
 
 ## Architecture
 
@@ -32,7 +32,7 @@ The personal workspace is independent of Convex. The legacy widget remains isola
 - [Cardless hosting research, measured usage and entitlement gates](docs/free-hosting-options.md).
 - [Recorded hosted text/OAuth-entry flow](https://github.com/justin212407/Conversations/pull/74#issuecomment-7816418996).
 
-The Trial rehearsals verified text, security boundaries, diagnostics, controlled restarts and isolated database restore. In the December 23 generated-speech retest, the browser clicked Stop as soon as it sent each playback acknowledgement. Both replies stayed completed through reload and reopen, and the conversation continued in text. [Hosted preview evidence](docs/hosted-preview-evidence.md) · [Local voice acceptance](docs/gemini-voice-acceptance.md)
+The Trial rehearsals verified text, security boundaries, diagnostics, controlled restarts and isolated database restore. The December 29 latency diagnostic reached Listening on the newer backend and then hit the transcription deadline before audio playback. [Hosted preview evidence](docs/hosted-preview-evidence.md) · [Local voice acceptance](docs/gemini-voice-acceptance.md)
 
 ## Project tracking
 

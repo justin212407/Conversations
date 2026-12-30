@@ -1,6 +1,6 @@
 # Hosted Slice 1 preview: evidence and release gaps
 
-Evidence reconciled on **2026-12-24 IST** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
+Evidence through **2026-12-29 IST** for [#26](https://github.com/justin212407/Conversations/issues/26), [#24](https://github.com/justin212407/Conversations/issues/24), and parent [#15](https://github.com/justin212407/Conversations/issues/15).
 The preview is a time-limited, cardless Railway Trial with a Vercel Hobby frontend and external Free datastores/diagnostics.
 It is not an accepted permanent production deployment.
 
@@ -83,8 +83,52 @@ and the replies remained completed. The synthetic conversation and account
 were cleaned up and the preview was paused. [PR #79 and hosted recording](https://github.com/justin212407/Conversations/pull/79)
 
 A later owner window reached Connected and enabled Start voice. It expired
-before the fresh conversation recorded a turn. The hosted physical check of
-saved assistant completion remains open.
+before the fresh conversation recorded a turn.
+
+## December 28 and 29 preview receipts
+
+### Physical voice retest
+
+On December 28, the owner used the microphone and speakers with backend
+`234fe002416ce06dc96014765ff92ca59917a28a` and web
+`42eb50b5fa0d803c1fac99652089f6c01f58afd6`. Two voice turns and the text
+continuation retained the test context after Stop, reload and reopening. The
+six ordered PostgreSQL messages were completed, and the playback acknowledgements
+matched both final frame counts at 10/10 and 29/29 with context cutoffs 0 and 2.
+The owner reported 5–10 seconds of delay at Start, reply and Stop. The successful
+conversation settled after temporary Stop 503s. A separate attempted first reply
+saved as interrupted without a playback acknowledgement. The preview returned to
+paused. [Physical retest](https://github.com/justin212407/Conversations/issues/77) · [Latency follow-up](https://github.com/justin212407/Conversations/issues/80)
+
+### Grafana Cloud Free
+
+On December 29, the authenticated Grafana portal showed Cloud Free with its
+base usage caps active. After a transient
+datasource 503, the check returned five recent traces, three previously verified
+December 15 traces, and samples from all five application metric families. The
+sampled metric labels contained zero restricted keys. Railway stayed paused.
+Grafana publishes 14 days of retention, 10,000 monthly active metric series and
+50 GB of trace ingestion per month. The selected traces confirm continued access
+after the boost. [Observed entitlement](https://github.com/justin212407/Conversations/issues/24) · [Free tier](https://grafana.com/products/cloud/free-tier/) · [Metrics](https://grafana.com/products/cloud/metrics/) · [Traces](https://grafana.com/products/cloud/traces/)
+
+### Hosted latency diagnostic
+
+The December 29 bounded diagnostic used backend
+`ce2b8376f57042352d0666132068b0497a31f692` with the same web artifact and
+generated microphone input. One Start reached Listening in 11.47 seconds. The
+session admission and audio-ticket HTTP spans took 3,145 ms and 2,471 ms.
+Gemini Live generated a reply in 4,977 ms. The separate ASR operation reached its
+existing 15-second deadline before the authoritative user transcript could be
+committed, so the playback gate stayed closed. The app's cleanup completed in
+1,154 ms, and the three backend services were paused after synthetic fixture
+cleanup.
+
+The reviewed baseline committed one generated voice turn and its playback
+acknowledgement. The observer missed its Stop timestamp. The matched
+hosted comparison and the attribution of the ASR wait to connection setup,
+transport or provider response remain open. Grafana returned 16 selected traces
+across both runs with zero restricted attribute names. The controlled work-count
+and timing improvements have separate recorded scope. [Stop PR #81](https://github.com/justin212407/Conversations/pull/81) · [Start PR #83](https://github.com/justin212407/Conversations/pull/83) · [Reply PR #85](https://github.com/justin212407/Conversations/pull/85) · [Hosted timing #80](https://github.com/justin212407/Conversations/issues/80) · [ASR investigation #77](https://github.com/justin212407/Conversations/issues/77)
 
 ## December 16 recording (unchanged historical media)
 
@@ -112,8 +156,8 @@ Actual project entitlement, natural Trial expiry/manual Free selection, redeploy
 Remaining release work is:
 
 1. Prove an accepted sustainable $0/no-card deployment route, with actual capacity, networking, lifecycle and quota evidence. If retaining Railway, verify actual Free activation, sustained usage/cap behavior, and the Free-selected region's latency/private networking; Trial placement is not a Free-region guarantee. Any architecture/availability change requires an explicit reviewed contract change.
-2. Classify the intermittent provider/readiness failures. Verify that both audible replies save as completed after Stop through a hosted physical microphone, reload and reopen test.
-3. Review the selected target configuration and [operational procedures](hosted-preview-operations.md). Reconcile final security, diagnostics, retention and recovery evidence. Grafana's stack still showed six days of temporary boost on December 22. Its published Free tier covers 14 days of retention, 10,000 monthly active metrics series and 50 GB of monthly trace ingestion. Confirm the effective base limits on the stack after the boost. [Free tier](https://grafana.com/products/cloud/free-tier/) · [Metrics](https://grafana.com/products/cloud/metrics/) · [Traces](https://grafana.com/products/cloud/traces/)
+2. Classify the intermittent hosted provider and readiness failures and complete the matched Start, reply and Stop measurement. Verify the full lifecycle on the accepted release candidate. [Hosted runtime #77](https://github.com/justin212407/Conversations/issues/77) · [Timing #80](https://github.com/justin212407/Conversations/issues/80)
+3. Review the selected target configuration and reconcile final security, diagnostics, retention and recovery evidence. Use the [operational procedures](hosted-preview-operations.md) and the [December 29 Grafana verification](#grafana-cloud-free).
 4. Close #24 and #26 against the final receipts, then reconcile #15. Existing Convex data remain untouched.
 
 The private operator receipts are retained locally; they are not repository attachments or prerequisites for ordinary local development.
