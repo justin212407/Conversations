@@ -41,6 +41,7 @@ const stages = [
   "job.publish",
   "job.execute",
   "provider.generate",
+  "provider.transcribe",
   "operation.finalize",
   "event.publish",
   "event.deliver",
@@ -50,6 +51,7 @@ const stages = [
   "runtime.recover",
   "voice.admit",
   "voice.transcribe",
+  "voice.commit_user",
   "voice.finalize",
   "voice.end",
   "voice.activity",
@@ -487,7 +489,7 @@ export class Diagnostics {
     carrier?: RequestCorrelation,
     kind = stage === "http"
       ? SpanKind.SERVER
-      : stage === "provider.generate"
+      : stage === "provider.generate" || stage === "provider.transcribe"
         ? SpanKind.CLIENT
         : stage === "job.publish" || stage === "event.publish"
           ? SpanKind.PRODUCER

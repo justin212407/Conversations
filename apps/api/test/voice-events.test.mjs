@@ -229,6 +229,14 @@ test("voice history and session events publish in durable order while diagnostic
       encoded = logs.concat(realtime.logs).join("")
     assert.match(metrics, /stage="voice.admit"/)
     assert.match(metrics, /stage="voice.transcribe"/)
+    for (const stage of ["provider.transcribe", "voice.commit_user"]) {
+      assert.match(
+        metrics,
+        new RegExp(
+          `stage="${stage}",outcome="success",failure_code="none"[^}]*} 1`
+        )
+      )
+    }
     assert.match(metrics, /stage="voice.finalize"/)
     assert.match(
       metrics,
@@ -260,9 +268,10 @@ test("voice history and session events publish in durable order while diagnostic
       assert.equal(event.correlation?.traceparent?.split("-")[1], traceId)
       const finalizer = spans.find(
         (span) =>
-          ["voice.finalize", "voice.transcribe", "voice.playback"].includes(
-            span.name
-          ) &&
+          span.name ===
+            (event.payload.message.role === "user"
+              ? "voice.commit_user"
+              : "voice.playback") &&
           span.attributes.messageId === event.payload.message.id &&
           span.spanContext().spanId ===
             event.correlation?.traceparent?.split("-")[2]
@@ -1290,6 +1299,8 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
     for (const scenario of [
       "success",
       "quota",
+      "provider-timeout",
+      "storage-failure",
       "pending-abort",
       "completed-user-interruption",
     ])
@@ -1298,16 +1309,32 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
           disabled: mode === "disabled",
           throwing: mode === "throwing",
         })
+        const providerFailure = {
+          quota: "provider_unavailable",
+          "provider-timeout": "timeout",
+        }[scenario]
+        const storageFailure = scenario === "storage-failure"
+        const automaticFailure = !!providerFailure || storageFailure
         const f = await fixture(t, {
           diagnostics: capture.diagnostics,
           fake: {
             userText: "PRIVATE_USER_MATRIX_CANARY",
             asrFailure:
               scenario === "quota" ? "provider_unavailable" : undefined,
-            holdAsr: scenario === "pending-abort",
+            holdAsr:
+              scenario === "pending-abort" ||
+              scenario === "provider-timeout" ||
+              storageFailure,
             abortError: scenario === "pending-abort",
           },
         })
+        let commitAttempts = 0
+        const commit = f.store.voice.commitUser.bind(f.store.voice)
+        f.store.voice.commitUser = async (...args) => {
+          commitAttempts++
+          if (storageFailure) throw new Error("PRIVATE_COMMIT_ERROR_CANARY")
+          return commit(...args)
+        }
         const c = (await f.create()).id
         const s = (await f.start(c)).json().sessionId
         const x = await f.open(c, s),
@@ -1315,7 +1342,12 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
         x.pcm(a)
         x.send({ type: "activity.end", activityId: a.activityId })
         await until(() => f.provider.transcriptions.length === 1)
-        if (scenario === "success") {
+        if (scenario === "provider-timeout" || storageFailure) {
+          f.provider.finish(0, "PRIVATE_ASSISTANT_MATRIX_CANARY")
+          const pending = f.provider.transcriptions[0].job
+          if (storageFailure) pending.resolve("PRIVATE_USER_MATRIX_CANARY")
+          else pending.reject(new VoiceProviderError("timeout"))
+        } else if (scenario === "success") {
           f.provider.finish(0, "PRIVATE_ASSISTANT_MATRIX_CANARY")
           await until(() =>
             x.frames.some((frame) => frame.type === "response.end")
@@ -1344,7 +1376,7 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
               ).rows[0].state === "completed"
           )
         }
-        if (scenario !== "quota") x.send({ type: "session.stop" })
+        if (!automaticFailure) x.send({ type: "session.stop" })
         await until(async () =>
           ["ended", "failed", "interrupted"].includes(
             (await f.request("GET", f.path(c, s))).json().status
@@ -1365,6 +1397,8 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
         const states = {
           success: ["completed", "completed"],
           quota: ["failed", "failed"],
+          "provider-timeout": ["failed", "failed"],
+          "storage-failure": ["failed", "failed"],
           "pending-abort": ["interrupted", "interrupted"],
           "completed-user-interruption": ["completed", "interrupted"],
         }[scenario]
@@ -1389,27 +1423,55 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
         }
         assert.equal(f.provider.responses.length, 1)
         assert.equal(f.provider.transcriptions.length, 1)
+        const commitReached = !providerFailure && scenario !== "pending-abort"
+        assert.equal(commitAttempts, Number(commitReached))
+        if (automaticFailure) {
+          assert.equal(x.audio.length, 0)
+          assert.ok(!x.frames.some((frame) => frame.type === "response.end"))
+        }
         await capture.diagnostics.shutdown()
         if (mode === "disabled") assert.equal(capture.spans.length, 0)
         else {
-          const transcript = capture.spans.find(
+          const aggregate = capture.spans.find(
             (span) => span.name === "voice.transcribe"
           )
-          assert.equal(
-            transcript.attributes.failureCode,
-            scenario === "quota"
-              ? "provider_unavailable"
-              : scenario === "pending-abort"
-                ? "interrupted"
-                : "none"
+          const asr = capture.spans.filter(
+            (span) => span.name === "provider.transcribe"
           )
+          const commits = capture.spans.filter(
+            (span) => span.name === "voice.commit_user"
+          )
+          const providerCode =
+            providerFailure ??
+            (scenario === "pending-abort" ? "interrupted" : "none")
+          const commitCode = storageFailure ? "dependency_unavailable" : "none"
+          assert.equal(
+            aggregate.attributes.failureCode,
+            storageFailure ? commitCode : providerCode
+          )
+          assert.equal(asr.length, 1)
+          assert.equal(asr[0].attributes.failureCode, providerCode)
+          assert.equal(commits.length, Number(commitReached))
+          if (commitReached)
+            assert.equal(commits[0].attributes.failureCode, commitCode)
+          for (const stage of [...asr, ...commits]) {
+            assert.equal(
+              stage.parentSpanContext.spanId,
+              aggregate.spanContext().spanId
+            )
+            assert.equal(
+              stage.spanContext().traceId,
+              aggregate.spanContext().traceId
+            )
+            assert.equal(stage.attributes.messageId, a.userMessageId)
+          }
           const lifecycle = capture.spans.find(
             (span) => span.name === "voice.activity"
           )
           assert.equal(
             lifecycle.attributes.failureCode,
-            scenario === "quota"
-              ? "provider_unavailable"
+            automaticFailure
+              ? (providerFailure ?? "dependency_unavailable")
               : scenario === "success"
                 ? "none"
                 : "interrupted"
@@ -1432,6 +1494,7 @@ test("voice outcomes and execution counts survive disabled tracing and throwing 
           "PRIVATE_USER_MATRIX_CANARY",
           "PRIVATE_ASSISTANT_MATRIX_CANARY",
           "PRIVATE_ABORT_ERROR_CANARY",
+          "PRIVATE_COMMIT_ERROR_CANARY",
           "PRIVATE_DIAGNOSTIC_SINK_CANARY",
           "PRIVATE_EXPORTER_CANARY",
           f.tokens.alice,

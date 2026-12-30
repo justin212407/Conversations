@@ -814,13 +814,14 @@ test("metrics export drops snapshots exceeding 2000 data points without sending"
     }),
     { stream: { write() {} } }
   )
-  // Populate >2000 real allowlisted series (1080 ops + 798 http counters + 798 http histograms > 2000)
+  // Populate more than 2000 real allowlisted operation and HTTP series.
   const allStages = [
     "http",
     "command.admit",
     "job.publish",
     "job.execute",
     "provider.generate",
+    "provider.transcribe",
     "operation.finalize",
     "event.publish",
     "event.deliver",
@@ -830,6 +831,7 @@ test("metrics export drops snapshots exceeding 2000 data points without sending"
     "runtime.recover",
     "voice.admit",
     "voice.transcribe",
+    "voice.commit_user",
     "voice.finalize",
     "voice.end",
     "voice.activity",
