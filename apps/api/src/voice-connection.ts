@@ -733,18 +733,44 @@ export class VoiceConnection {
       const pcm = Buffer.concat(activity.pcm)
       activity.pcm = []
       activity.response!.endInput()
-      const transcribe = async (span?: ReturnType<Diagnostics["start"]>) => {
-        const content = await activity.provider.transcribe(
-          pcm,
-          activity.controller.signal
-        )
+      const { diagnostics, grant } = this.options
+      const fields = {
+        conversationId: grant.conversationId,
+        operationId: grant.sessionId,
+        messageId: activity.activity.userMessageId,
+        requestId: activity.correlation?.requestId,
+      }
+      const classify = (error: unknown) =>
+        this.activityDiagnosticFailure(activity, error)
+      const transcribe = async () => {
+        const requestTranscript = () =>
+          activity.provider.transcribe(pcm, activity.controller.signal)
+        const content = await (diagnostics
+          ? diagnostics.run(
+              "provider.transcribe",
+              fields,
+              requestTranscript,
+              undefined,
+              classify
+            )
+          : requestTranscript())
         if (!this.active(activity)) return
-        activity.activity = await this.options.store.voice.commitUser(
-          ...this.identity(activity),
-          content,
-          span?.correlation(activity.correlation?.requestId ?? randomUUID()) ??
-            activity.correlation
-        )
+        const commitUser = (correlation = activity.correlation) =>
+          this.options.store.voice.commitUser(
+            ...this.identity(activity),
+            content,
+            correlation
+          )
+        activity.activity = await (diagnostics
+          ? diagnostics.run(
+              "voice.commit_user",
+              fields,
+              (span) =>
+                commitUser(span.correlation(fields.requestId ?? randomUUID())),
+              undefined,
+              classify
+            )
+          : commitUser())
         if (!this.active(activity)) return
         activity.userCommitted = true
         this.releaseOutput(activity)
@@ -752,18 +778,13 @@ export class VoiceConnection {
       }
       this.track(
         activity,
-        this.options.diagnostics
-          ? this.options.diagnostics.run(
+        diagnostics
+          ? diagnostics.run(
               "voice.transcribe",
-              {
-                conversationId: this.options.grant.conversationId,
-                operationId: this.options.grant.sessionId,
-                messageId: activity.activity.userMessageId,
-                requestId: activity.correlation?.requestId,
-              },
+              fields,
               transcribe,
               activity.correlation,
-              (error) => this.activityDiagnosticFailure(activity, error)
+              classify
             )
           : transcribe()
       )
