@@ -73,10 +73,24 @@ Do not delete service configuration, domains, datastores, owner rows or old Conv
 HTTP 404/502 alone cannot prove billing has stopped; verify provider state.
 Do not use keepalive traffic, artificial credit exhaustion, or account cycling to work around free-tier limits.
 
+## Railway Free transition
+
+After natural Trial expiry, check the workspace Plans page and select Free when
+available before redeploying. Confirm the actual plan badge, recurring credit and
+billing-cycle reset, lack of a payment method, and the provider's policy for
+stopping services when credit runs out.
+Railway chooses the region for Free services without a volume and enables idle
+sleep. Record the assigned region, private API reachability, outbound datastore
+and Gemini access, and cold starts. Measure usage for the representative
+workload, including worker polling, diagnostics and persistent connections that
+can keep services awake. Release acceptance still requires sustainable usage
+within the allowance and a complete source-pinned deployed lifecycle. [Free plan and Trial transition](https://docs.railway.com/pricing/free-plan#trial) · [Idle sleep](https://docs.railway.com/deployments/serverless)
+
 ## Restart, rollback and recovery
 
 - Restart one service at a time. Observe readiness, bounded SIGTERM/drain, socket closure, fresh-ticket reconnection and authoritative PostgreSQL history. Confirm worker operation/message counts do not duplicate completed inference.
 - Roll back only to a reviewed schema-compatible source/image/configuration. Restore its public build-time frontend settings where needed. Keep current PostgreSQL history and run its normal readiness/migration-hash checks; never reverse data or delete migration history to force a green check.
+- Railway's deployment rollback restores the previous image, settings and variables while retained. Redeploying from deployment history after image expiry rebuilds with the original variables. After a credential rotation, rebuild from the reviewed compatible source and deploy with current runtime-scoped secret references. Verify strict TLS and readiness before resuming intake. [Railway image retention and rollback](https://docs.railway.com/pricing/plans#image-retention-policy)
 - The [local operations guide](local-operations.md) contains the exercised compatible-revision rollback and dump/restore workflow. Hosted rollback on a new target remains a separate candidate check.
 - Use PostgreSQL-major-compatible `pg_dump`/`pg_restore`, strict TLS and restricted dump permissions. Restore into an isolated disposable database; verify migration hashes, table counts and content hashes before any explicit cutover. Remove only the disposable probe/dump after verification. Never overwrite the live database as a rehearsal.
 - After PostgreSQL restore, use fresh isolated ephemeral Valkey state. Snapshot-backed Valkey can lose acknowledged coordination work; completed history and ticket consumption remain PostgreSQL-owned. Reconcile with new tickets and explicit user retry, not automatic duplicate inference.

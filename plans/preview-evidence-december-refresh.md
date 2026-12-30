@@ -33,13 +33,13 @@ requires a separate verification on the accepted deployment.
 
 ## Validation
 
-- [ ] The dated evidence records the physical retest, Grafana Free check, and
+- [x] The dated evidence records the physical retest, Grafana Free check, and
       later hosted timeout with their observed scope.
-- [ ] Release references agree with the dated evidence and the remaining
+- [x] Release references agree with the dated evidence and the remaining
       production gates stay open.
-- [ ] The runbook links the documented plan transition and uses current secret
+- [x] The runbook links the documented plan transition and uses current secret
       references for rollback after rotation.
-- [ ] Markdown formatting and internal links pass.
+- [x] Markdown formatting and internal links pass.
 
 ## Risks / unknowns
 

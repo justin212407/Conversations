@@ -43,10 +43,11 @@ listeners, Origin/account/ticket boundaries, ingress/app redaction, five metric
 families, text tracing, voice failure tracing and OTLP outage/recovery. Those
 source-pinned [preview receipts](../docs/hosted-preview-evidence.md) also record
 the subsequent December 22 hosted voice and text successes with generated
-microphone input. Match those application results with collector evidence from
-the accepted candidate. Physical audio, recurring hosting and effective
-Grafana retention after the temporary boost remain open. Keep #24/#26/#15
-open. The original investigation below is historical.
+microphone input. The December 28 owner test confirmed physical audio, and the
+December 29 Grafana check verified Cloud Free and scoped trace/metric access
+after the temporary boost. Match the security and operational checks with
+application and collector evidence on the accepted candidate once recurring
+hosting is qualified. The original investigation below is historical. [Dated preview receipts](../docs/hosted-preview-evidence.md#december-28-and-29-preview-receipts)
 
 Base `39757767249e574fd7ba4ca3e25afaec3f209126`.
 CLI performed source reads only, with no builds, tests, Docker, provider calls, credentials, cloud operations or file edits.
