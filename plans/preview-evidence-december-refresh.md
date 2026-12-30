@@ -1,10 +1,11 @@
 ---
-status: in-progress
+status: done
 depends: [hosted-preview-evidence-reconciliation, voice-reply-ownership-latency]
 specs:
   - specs/architecture.md
   - specs/behaviors/observability.md
 issues: [87, 24, 26]
+pr: 88
 ---
 
 # Reconcile the December 28–29 hosted preview evidence
@@ -47,3 +48,16 @@ requires a separate verification on the accepted deployment.
   revisions. Preserve both receipts and their limits.
 - The documented allowance and dated Trial balance leave recurring Free
   qualification to the accepted deployment.
+
+## Notes
+
+The dated evidence and runbook links passed local verification. An isolated
+browser followed the README links through the new receipts and the Railway
+Free transition. The pull request records final independent review and CI.
+
+## Follow-ups
+
+- [#24](https://github.com/justin212407/Conversations/issues/24) retains the
+  accepted deployment's security and operations checks.
+- [#26](https://github.com/justin212407/Conversations/issues/26) retains
+  recurring Free qualification and final cutover.
