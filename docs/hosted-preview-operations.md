@@ -86,6 +86,9 @@ workload, including worker polling, diagnostics and persistent connections that
 can keep services awake. Release acceptance still requires sustainable usage
 within the allowance and a complete source-pinned deployed lifecycle. [Free plan and Trial transition](https://docs.railway.com/pricing/free-plan#trial) · [Idle sleep](https://docs.railway.com/deployments/serverless)
 
+Capture the candidate, usage and acceptance results in the
+[Railway Free qualification record](railway-free-qualification.md).
+
 ## Restart, rollback and recovery
 
 - Restart one service at a time. Observe readiness, bounded SIGTERM/drain, socket closure, fresh-ticket reconnection and authoritative PostgreSQL history. Confirm worker operation/message counts do not duplicate completed inference.
