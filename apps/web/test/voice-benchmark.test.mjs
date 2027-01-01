@@ -265,6 +265,13 @@ test(
       ),
       "Reopening changed the completed voice and text history"
     )
+    await page
+      .getByRole("button", {
+        name: "Start voice",
+        exact: true,
+        disabled: false,
+      })
+      .waitFor()
     if (mediaDir) {
       await page.screenshot({ path: join(mediaDir, "voice-benchmark.png") })
       await page.waitForTimeout(900)
