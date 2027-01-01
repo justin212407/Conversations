@@ -1,7 +1,8 @@
 ---
 status: in-progress
 depends: [lifecycle-voice-completion, voice-transcription-stage-diagnostics]
-specs: [specs/behaviors/observability.md, specs/behaviors/conversation-lifecycle.md]
+specs:
+  [specs/behaviors/observability.md, specs/behaviors/conversation-lifecycle.md]
 issues: [92, 77, 80]
 ---
 
